@@ -7,7 +7,8 @@ import type { AreaKey, Org, Task } from '../domain/types';
 import { AREA_KEYS, AREAS, ORG_WORD, PRAYERS } from '../domain/types';
 import { focusByArea, prayerHistory, scores, setSetting, toggleTask } from '../data/db';
 import type { TodayState } from '../data/today';
-import { Btn, Check, ToggleRow } from '../ui/kit';
+import { Btn, Check, Chip, Label, Sheet, ToggleRow } from '../ui/kit';
+import type { PrayerKey } from '../domain/types';
 import { accent, useTheme } from '../ui/theme';
 import { usePrayerTick } from '../ui/usePrayerTick';
 import { STATUS_COLOR, StatusTag } from './TodayScreen';
@@ -122,8 +123,52 @@ export function AreasScreen({ s, open, setOpen, onEdit, onOrg }: { s: TodayState
 }
 
 // ---------- Prayers ----------
+function PrayerReminderSheet({ k, onClose, s }: { k: PrayerKey | null; onClose: () => void; s: TodayState }) {
+  const { c } = useTheme();
+  const n = s.settings.noti;
+  const p = PRAYERS.find((x) => x.key === k);
+  const setMin = (field: 'beforeMin' | 'endMin', v: number | null) => {
+    if (!k) return;
+    const patch: any = { ...n, [field]: { ...n[field], [k]: v } };
+    // picking a time turns that kind of reminder back on
+    if (v != null) patch[field === 'beforeMin' ? 'prayerBefore' : 'prayerEnding'] = true;
+    setSetting('noti', patch);
+  };
+  const ends = k === 'fajr' ? 'sunrise' : k === 'isha' ? 'Fajr' : PRAYERS[PRAYERS.findIndex((x) => x.key === k) + 1]?.name;
+  const Row = ({ field, opts }: { field: 'beforeMin' | 'endMin'; opts: number[] }) => {
+    const cur = k ? (n[field][k] ?? null) : null;
+    const on = field === 'beforeMin' ? n.prayerBefore : n.prayerEnding;
+    return (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        <Chip label="Off" on={!on || cur == null} onPress={() => setMin(field, null)} />
+        {opts.map((m) => (
+          <Chip key={m} label={m < 60 ? `${m} min` : `${m / 60} h`} on={on && cur === m} onPress={() => setMin(field, m)} />
+        ))}
+      </View>
+    );
+  };
+  return (
+    <Sheet visible={!!k} onClose={onClose} title={`${p?.name ?? ''} reminders`}>
+      <Label>Before the adhan</Label>
+      <Row field="beforeMin" opts={[5, 10, 15, 20, 30]} />
+      <Label>Before its time ends, if I haven't ticked it</Label>
+      <Text style={{ color: c.mute, fontSize: 13, marginBottom: 6 }}>{p?.name} ends when {ends} comes in.</Text>
+      <Row field="endMin" opts={[10, 15, 20, 30, 45, 60]} />
+      <Btn title="Done" kind="primary" onPress={onClose} style={{ marginTop: 16 }} />
+    </Sheet>
+  );
+}
+
 export function PrayersScreen({ s }: { s: TodayState }) {
   const { c } = useTheme();
+  const [remK, setRemK] = useState<PrayerKey | null>(null);
+  const n = s.settings.noti;
+  const remText = (k: PrayerKey) => {
+    const b = n.prayerBefore ? n.beforeMin[k] : null;
+    const e = n.prayerEnding ? n.endMin[k] : null;
+    const parts = [b ? `${b} min before` : null, e ? `${e} min before it ends` : null].filter(Boolean);
+    return parts.length ? parts.join(' · ') : 'No reminders';
+  };
   const tick = usePrayerTick();
   const days = Array.from({ length: 7 }, (_, i) => addDays(s.now, i - 6));
   const keys = days.map((d) => dayKey(d));
@@ -144,11 +189,19 @@ export function PrayersScreen({ s }: { s: TodayState }) {
             ) : (
               <Check on={!!s.prayed[p.key]} color={st === 'now' ? accent.now : st === 'late' ? accent.late : undefined} onPress={() => tick(p.key)} label={`Mark ${p.name} prayed`} />
             )}
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', marginLeft: 12 }}>
-              <Text style={{ color: c.ink, fontWeight: '700', fontSize: 16 }}>{p.name}</Text>
-              {st ? <StatusTag st={st} /> : null}
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={{ color: c.ink, fontWeight: '700', fontSize: 16 }}>{p.name}</Text>
+                {st ? <StatusTag st={st} /> : null}
+              </View>
+              {!isSun ? <Text style={{ color: c.mute, fontSize: 12, marginTop: 2 }}>{remText(p.key as PrayerKey)}</Text> : null}
             </View>
             <Text style={{ color: c.ink, fontSize: 20, fontWeight: '700' }}>{fmtTime(s.times[p.key])}</Text>
+            {!isSun ? (
+              <Pressable onPress={() => setRemK(p.key as PrayerKey)} accessibilityLabel={`${p.name} reminders`} hitSlop={6} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginLeft: 6 }}>
+                <Ionicons name="notifications-outline" size={20} color={c.teal} />
+              </Pressable>
+            ) : null}
           </View>
         );
       })}
@@ -174,7 +227,8 @@ export function PrayersScreen({ s }: { s: TodayState }) {
           })}
         </View>
       ))}
-      <Text style={{ color: c.mute, fontSize: 13, marginTop: 14 }}>Green is prayed, orange is its time now, red is missed.</Text>
+      <Text style={{ color: c.mute, fontSize: 13, marginTop: 14 }}>Green is prayed, orange is its time now, red is missed. Tap a bell to set that prayer's reminders.</Text>
+      <PrayerReminderSheet k={remK} onClose={() => setRemK(null)} s={s} />
     </ScrollView>
   );
 }

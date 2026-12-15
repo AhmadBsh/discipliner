@@ -4,7 +4,8 @@ import { NOTI_LABELS, type NotiKind } from '../domain/notifyPlan';
 import { addHabit, removeHabit, setSetting } from '../data/db';
 import type { TodayState } from '../data/today';
 import { askPermission, hasPermission, reschedule } from '../services/notifications';
-import { Btn, Field, Label, Sheet, ToggleRow, usePop } from '../ui/kit';
+import { Btn, Chip, Field, Label, Sheet, ToggleRow, usePop } from '../ui/kit';
+import { DEFAULT_WIDGET, type WidgetPrefs } from '../widget/prefs';
 import { useTheme } from '../ui/theme';
 import { fmtTime } from '../domain/dates';
 
@@ -20,6 +21,8 @@ export function SettingsSheet({ open, onClose, s }: { open: boolean; onClose: ()
     if (open) hasPermission().then(setPerm).catch(() => setPerm(false));
   }, [open]);
   const noti = s.settings.noti;
+  const w = { ...DEFAULT_WIDGET, ...s.settings.widget };
+  const setW = (patch: Partial<WidgetPrefs>) => setSetting('widget', { ...w, ...patch });
   const set = (k: NotiKind, v: boolean) => setSetting('noti', { ...noti, [k]: v });
   const Pick = ({ list, value, onPick }: { list: number[]; value: number; onPick: (m: number) => void }) => (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -32,8 +35,17 @@ export function SettingsSheet({ open, onClose, s }: { open: boolean; onClose: ()
     <Sheet visible={open} onClose={onClose} title="Widget and notifications">
       <Label>Home screen widget</Label>
       <Text style={{ color: c.ink }}>
-        Long-press an empty spot on your home screen, tap Widgets, find Discipliner and drag "Today" onto the screen. It shows the next prayer, today's tasks and your score. Tap a task to tick it, or tap the orange bar to mark the current prayer prayed.
+        Long-press an empty spot on your home screen, tap Widgets, find Discipliner and drag "Discipliner today" onto the screen. Long-press it to resize: as small as one row (next prayer only) or big enough for the full task list. Tap a task to tick it, or tap the orange bar to mark the current prayer prayed.
       </Text>
+      <ToggleRow title="Show prayer times and dots" value={w.prayer} onChange={(v) => setW({ prayer: v })} />
+      <ToggleRow title="Show score" value={w.score} onChange={(v) => setW({ score: v })} />
+      <ToggleRow title="Show tasks" detail="When the widget is tall enough" value={w.tasks} onChange={(v) => setW({ tasks: v })} />
+      <Label>Background</Label>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        {([['solid', 'Solid'], ['soft', 'Slightly see-through'], ['clear', 'See-through']] as [WidgetPrefs['style'], string][]).map(([k, l]) => (
+          <Chip key={k} label={l} on={w.style === k} onPress={() => setW({ style: k })} />
+        ))}
+      </View>
       <Label>Notifications</Label>
       {perm === false ? (
         <View>

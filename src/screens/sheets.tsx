@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { addDays, dayKey, fmtTime } from '../domain/dates';
 import { suggestPlan } from '../domain/planner';
 import { blockAt } from '../domain/prayer';
@@ -14,18 +14,43 @@ import { minutesOf } from '../domain/dates';
 const LENGTHS = [15, 20, 30, 45, 60, 90, 120, 180];
 const lenLabel = (m: number) => (m < 60 ? `${m} min` : `${m / 60} h`);
 
-function parseTime(s: string): number | null {
-  const m = s.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
-  if (!m) return null;
-  let h = Number(m[1]);
-  const min = Number(m[2] ?? 0);
-  const ap = m[3]?.toLowerCase();
-  if (ap === 'pm' && h < 12) h += 12;
-  if (ap === 'am' && h === 12) h = 0;
-  if (h > 23 || min > 59) return null;
-  return h * 60 + min;
+/** Two quick rows: hour, then minutes. Tapping the chosen hour again clears the time. */
+function TimeSlots({ value, onChange, s }: { value: number | null; onChange: (m: number | null) => void; s: TodayState }) {
+  const { c } = useTheme();
+  const ref = useRef<ScrollViewInstance>(null);
+  const hours = Array.from({ length: 20 }, (_, i) => i + 5); // 5 AM .. midnight
+  const cur = value != null ? Math.floor(value / 60) : null;
+  const nowH = s.now.getHours();
+  const W = 64;
+  const label = (h: number) => (h === 24 ? '12 AM' : `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`);
+  return (
+    <View>
+      <ScrollView
+        ref={ref}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        onLayout={() => ref.current?.scrollTo({ x: Math.max(0, ((cur ?? nowH) - 5 - 1) * W), animated: false })}
+      >
+        <Chip label="No set time" on={value == null} onPress={() => onChange(null)} />
+        {hours.map((h) => (
+          <Chip key={h} label={label(h)} on={cur === h} onPress={() => onChange(cur === h ? null : h * 60 + (value != null ? value % 60 : 0))} />
+        ))}
+      </ScrollView>
+      {value != null ? (
+        <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 2 }}>
+            {[0, 15, 30, 45].map((m) => (
+              <Chip key={m} label={`:${String(m).padStart(2, '0')}`} on={value % 60 === m} onPress={() => onChange(Math.floor(value / 60) * 60 + m)} />
+            ))}
+          </View>
+          <Text style={{ color: c.mute, fontSize: 13 }}>
+            Starts {fmtTime(value)} · after {PRAYERS.find((p) => p.key === blockAt(s.times, value))!.name}
+          </Text>
+        </>
+      ) : null}
+    </View>
+  );
 }
-const toHHMM = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 // ---------- add / edit task ----------
 export function TaskSheet({ open, onClose, editId, defaultArea, s }: { open: boolean; onClose: () => void; editId: number | null; defaultArea?: AreaKey; s: TodayState }) {
@@ -39,7 +64,7 @@ export function TaskSheet({ open, onClose, editId, defaultArea, s }: { open: boo
   const [minutes, setMinutes] = useState(30);
   const [due, setDue] = useState<string | null>(null);
   const [block, setBlock] = useState<PrayerKey | 'auto'>('auto');
-  const [time, setTime] = useState('');
+  const [startMin, setStartMin] = useState<number | null>(null);
   const [remind, setRemind] = useState(true);
   const [err, setErr] = useState('');
 
@@ -54,7 +79,7 @@ export function TaskSheet({ open, onClose, editId, defaultArea, s }: { open: boo
     setMinutes(t?.minutes ?? 30);
     setDue(t?.due ?? null);
     setBlock(t && t.planDate === s.day && t.block ? t.block : 'auto');
-    setTime(t?.startMin != null ? toHHMM(t.startMin) : '');
+    setStartMin(t?.startMin ?? null);
     setRemind(t?.remind ?? true);
     setErr('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,11 +97,6 @@ export function TaskSheet({ open, onClose, editId, defaultArea, s }: { open: boo
 
   const save = () => {
     if (!title.trim()) return setErr('Give the task a name.');
-    let startMin: number | null = null;
-    if (time.trim()) {
-      startMin = parseTime(time);
-      if (startMin == null) return setErr('Write the start time like 17:00 or 5:00 pm.');
-    }
     let oid = word ? orgId : null;
     if (word && newOrg.trim()) oid = addOrg(area, newOrg);
     let planDate: string | null = null;
@@ -122,7 +142,8 @@ export function TaskSheet({ open, onClose, editId, defaultArea, s }: { open: boo
           <Chip key={p.key} label={`After ${p.name}`} on={block === p.key} onPress={() => setBlock(p.key)} />
         ))}
       </View>
-      <Field label="Start time (optional)" value={time} onChangeText={setTime} placeholder="e.g. 17:00" keyboardType="numbers-and-punctuation" />
+      <Label>Start time</Label>
+      <TimeSlots value={startMin} onChange={setStartMin} s={s} />
       <Label>How long</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {LENGTHS.map((m) => (

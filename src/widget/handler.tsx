@@ -13,14 +13,14 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
     case 'WIDGET_ADDED':
     case 'WIDGET_UPDATE':
     case 'WIDGET_RESIZED':
-      props.renderWidget(renderToday(readToday()));
+      props.renderWidget(renderToday(readToday(), props.widgetInfo));
       if (props.widgetAction === 'WIDGET_UPDATE') await reschedule(); // keeps alerts fresh even if the app stays closed
       break;
     case 'WIDGET_CLICK': {
       const d = props.clickActionData ?? {};
       if (props.clickAction === 'TOGGLE_TASK' && typeof d.id === 'number') toggleTask(d.id);
       if (props.clickAction === 'TOGGLE_PRAYER' && typeof d.prayer === 'string') togglePrayer(d.prayer as PrayerKey);
-      props.renderWidget(renderToday(readToday()));
+      props.renderWidget(renderToday(readToday(), props.widgetInfo));
       await reschedule();
       break;
     }

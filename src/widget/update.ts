@@ -11,6 +11,6 @@ export function updateWidgetSoon() {
   if (t) clearTimeout(t);
   t = setTimeout(() => {
     t = null;
-    requestWidgetUpdate({ widgetName: WIDGET_NAME, renderWidget: () => renderToday(readToday()) }).catch(() => {});
+    requestWidgetUpdate({ widgetName: WIDGET_NAME, renderWidget: (info) => renderToday(readToday(), info) }).catch(() => {});
   }, 300);
 }

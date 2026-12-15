@@ -3,6 +3,10 @@ import type { DayTimes } from './prayer';
 import { windowEnd } from './prayer';
 import type { Slot } from './schedule';
 import type { PrayerKey } from './types';
+
+/** Minutes before, or null for no reminder, per prayer. */
+export type PerPrayer = Record<PrayerKey, number | null>;
+const every = (v: number | null): PerPrayer => ({ fajr: v, dhuhr: v, asr: v, maghrib: v, isha: v });
 import { AREAS, PRAYERS } from './types';
 
 export type NotiKind =
@@ -16,9 +20,9 @@ export type NotiKind =
   | 'eveningReview';
 
 export const NOTI_LABELS: Record<NotiKind, { title: string; detail: string }> = {
-  prayerBefore: { title: 'Before each prayer', detail: '15 minutes before the adhan' },
+  prayerBefore: { title: 'Before each prayer', detail: 'Set the minutes per prayer on the Prayers screen' },
   prayerAdhan: { title: 'Prayer time', detail: 'When each prayer time starts' },
-  prayerEnding: { title: 'Prayer time ending', detail: '20 minutes before a prayer you have not ticked turns red' },
+  prayerEnding: { title: 'Prayer time ending', detail: "Before a prayer you haven't ticked runs out; set per prayer on the Prayers screen" },
   morningPlan: { title: 'Morning plan', detail: "After Fajr: today's tasks and habits" },
   taskStart: { title: 'Task reminders', detail: 'When a task with its bell on starts' },
   habitNudge: { title: 'Habit nudges', detail: '2 PM and 8 PM if habits are still open' },
@@ -26,7 +30,7 @@ export const NOTI_LABELS: Record<NotiKind, { title: string; detail: string }> = 
   eveningReview: { title: 'Evening review', detail: 'Tick off the day and move the rest' },
 };
 
-export type NotiSettings = Record<NotiKind, boolean> & { reviewMin: number };
+export type NotiSettings = Record<NotiKind, boolean> & { reviewMin: number; beforeMin: PerPrayer; endMin: PerPrayer };
 
 export const DEFAULT_NOTI: NotiSettings = {
   prayerBefore: true,
@@ -38,6 +42,8 @@ export const DEFAULT_NOTI: NotiSettings = {
   checkIn: true,
   eveningReview: true,
   reviewMin: 22 * 60 + 30,
+  beforeMin: every(15),
+  endMin: every(20),
 };
 
 export interface PlannedNoti {
@@ -69,8 +75,9 @@ export function buildSchedule(inp: ScheduleInput): PlannedNoti[] {
   };
   days.forEach((t, i) => {
     for (const p of PRAYERS) {
-      if (s.prayerBefore)
-        add({ key: `pb-${i}-${p.key}`, kind: 'prayerBefore', title: `${p.name} in 15 minutes`, body: `${p.name} is at ${fmtTime(t[p.key])}.`, at: new Date(t[p.key].getTime() - 15 * 60e3), channel: 'prayers' });
+      const bm = (s.beforeMin ?? DEFAULT_NOTI.beforeMin)[p.key];
+      if (s.prayerBefore && bm)
+        add({ key: `pb-${i}-${p.key}`, kind: 'prayerBefore', title: `${p.name} in ${bm} minutes`, body: `${p.name} is at ${fmtTime(t[p.key])}.`, at: new Date(t[p.key].getTime() - bm * 60e3), channel: 'prayers' });
       if (s.prayerAdhan)
         add({ key: `pa-${i}-${p.key}`, kind: 'prayerAdhan', title: `It's time for ${p.name}`, body: 'Tap to open Discipliner and tick it.', at: t[p.key], channel: 'prayers' });
     }
@@ -82,9 +89,10 @@ export function buildSchedule(inp: ScheduleInput): PlannedNoti[] {
   if (!t) return out;
   if (s.prayerEnding)
     for (const p of PRAYERS) {
-      if (inp.prayedToday[p.key]) continue;
+      const em = (s.endMin ?? DEFAULT_NOTI.endMin)[p.key];
+      if (inp.prayedToday[p.key] || !em) continue;
       const end = windowEnd(t, p.key, days[1]?.fajr);
-      add({ key: `pe-${p.key}`, kind: 'prayerEnding', title: `${p.name} time ends soon`, body: `You have 20 minutes left to pray ${p.name}.`, at: new Date(end.getTime() - 20 * 60e3), channel: 'prayers' });
+      add({ key: `pe-${p.key}`, kind: 'prayerEnding', title: `${p.name} time ends in ${em} minutes`, body: `Pray ${p.name} before ${fmtTime(end)}.`, at: new Date(end.getTime() - em * 60e3), channel: 'prayers' });
     }
   const open = inp.todaySlots.filter((x) => !x.task.doneAt);
   if (s.morningPlan) {

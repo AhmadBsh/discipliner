@@ -39,11 +39,11 @@
             {
               "name": "Today",
               "label": "Discipliner today",
-              "description": "Next prayer, today's tasks and your score",
-              "minWidth": "250dp",
-              "minHeight": "180dp",
+              "description": "Next prayer, your tasks and score. Resize it as small or big as you like.",
+              "minWidth": "110dp",
+              "minHeight": "50dp",
               "targetCellWidth": 4,
-              "targetCellHeight": 3,
+              "targetCellHeight": 2,
               "maxResizeWidth": "600dp",
               "maxResizeHeight": "600dp",
               "resizeMode": "horizontal|vertical",
@@ -51,7 +51,8 @@
             }
           ]
         }
-      ]
+      ],
+      "./plugins/withWindowsFriendlyBuild"
     ],
     "platforms": [
       "android"

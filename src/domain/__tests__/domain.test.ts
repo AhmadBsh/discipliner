@@ -96,6 +96,11 @@ describe('notifications', () => {
     expect(list.filter((n) => n.kind === 'prayerAdhan').length).toBe(9) // today's Fajr already passed at 6:00;
     const off = buildSchedule({ now, days, settings: { ...DEFAULT_NOTI, prayerAdhan: false }, todaySlots: [], prayedToday: {}, habitsOpen: 0, orgName: () => null });
     expect(off.some((n) => n.kind === 'prayerAdhan')).toBe(false);
+    const custom = buildSchedule({ now, days, settings: { ...DEFAULT_NOTI, endMin: { ...DEFAULT_NOTI.endMin, dhuhr: 30 } }, todaySlots: [], prayedToday: {}, habitsOpen: 0, orgName: () => null });
+    const dh = custom.find((n) => n.key === 'pe-dhuhr')!;
+    expect(days[0].asr.getTime() - dh.at.getTime()).toBe(30 * 60e3);
+    const prayed = buildSchedule({ now, days, settings: DEFAULT_NOTI, todaySlots: [], prayedToday: { dhuhr: true }, habitsOpen: 0, orgName: () => null });
+    expect(prayed.some((n) => n.key === 'pe-dhuhr')).toBe(false);
   });
 });
 

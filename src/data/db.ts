@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import { dayKey } from '../domain/dates';
 import { DEFAULT_NOTI, type NotiSettings } from '../domain/notifyPlan';
+import { DEFAULT_WIDGET, type WidgetPrefs } from '../widget/prefs';
 import type { AreaKey, Habit, Org, PrayerKey, Priority, Task } from '../domain/types';
 
 let _db: SQLite.SQLiteDatabase | null = null;
@@ -56,8 +57,9 @@ export interface Settings {
   bedtimeMin: number;
   hadithPopup: boolean;
   quoteCounters: Partial<Record<PrayerKey, number>>;
+  widget: WidgetPrefs;
 }
-const DEFAULTS: Settings = { theme: null, noti: DEFAULT_NOTI, bedtimeMin: 23 * 60 + 30, hadithPopup: true, quoteCounters: {} };
+const DEFAULTS: Settings = { theme: null, noti: DEFAULT_NOTI, bedtimeMin: 23 * 60 + 30, hadithPopup: true, quoteCounters: {}, widget: DEFAULT_WIDGET };
 
 export function getSettings(): Settings {
   const rows = db().getAllSync<{ key: string; value: string }>('SELECT key, value FROM settings');
@@ -65,7 +67,8 @@ export function getSettings(): Settings {
   for (const r of rows) {
     try {
       const v = JSON.parse(r.value);
-      if (r.key === 'noti') s.noti = { ...DEFAULT_NOTI, ...v };
+      if (r.key === 'noti') s.noti = { ...DEFAULT_NOTI, ...v, beforeMin: { ...DEFAULT_NOTI.beforeMin, ...v.beforeMin }, endMin: { ...DEFAULT_NOTI.endMin, ...v.endMin } };
+      else if (r.key === 'widget') s.widget = { ...DEFAULT_WIDGET, ...v };
       else (s as any)[r.key] = v;
     } catch {}
   }
