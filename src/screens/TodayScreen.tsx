@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Animated, Pressable, ScrollView, Text, View } from 'react-native';
 import { fmtIn, fmtTime, minutesOf } from '../domain/dates';
 import type { Slot } from '../domain/schedule';
 import type { PrayerStatus, Task } from '../domain/types';
@@ -9,6 +9,7 @@ import { toggleHabit, toggleTask, updateTask } from '../data/db';
 import { orgName, type TodayState } from '../data/today';
 import { Bell, Btn, Check, usePop } from '../ui/kit';
 import { accent, useTheme } from '../ui/theme';
+import { useCountUp, usePop as useScalePop, usePulse } from '../ui/motion';
 import { usePrayerTick } from '../ui/usePrayerTick';
 
 export const STATUS_COLOR: Record<PrayerStatus, string> = { ok: accent.ok, now: accent.now, late: accent.late, soon: 'transparent' };
@@ -33,8 +34,49 @@ interface Props {
   onPrayers: () => void;
 }
 
-export function TodayScreen({ s, onEdit, onFocus, onPlan, onSettings, onPrayers }: Props) {
+function ThemeBtn() {
   const { c, dark, toggle } = useTheme();
+  const spin = useScalePop(dark ? 'dark' : 'light', 0.2);
+  const rotate = spin.interpolate({ inputRange: [0.2, 1], outputRange: ['-140deg', '0deg'] });
+  return (
+    <Pressable
+      onPress={(e) => toggle({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+      accessibilityLabel={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+      style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}
+    >
+      <Animated.View style={{ transform: [{ rotate }, { scale: spin }] }}>
+        <Ionicons name={dark ? 'sunny-outline' : 'moon-outline'} size={22} color={dark ? accent.gold : c.ink} />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function ScoreRing({ score }: { score: number }) {
+  const { c } = useTheme();
+  const shown = useCountUp(score);
+  const pop = useScalePop(score, 0.85);
+  return (
+    <Animated.View accessibilityLabel={`Discipline score ${score}`} style={{ width: 60, height: 60, borderRadius: 30, borderWidth: 6, borderColor: accent.coral, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pop }] }}>
+      <Text style={{ color: c.ink, fontSize: 18, fontWeight: '800' }}>{shown}</Text>
+    </Animated.View>
+  );
+}
+
+function Dot({ st }: { st: PrayerStatus }) {
+  const pulse = usePulse(st === 'now');
+  const pop = useScalePop(st === 'ok', 0.3);
+  return (
+    <View style={{ width: 11, height: 11, marginLeft: 6, alignItems: 'center', justifyContent: 'center' }}>
+      {st === 'now' ? (
+        <Animated.View style={{ position: 'absolute', width: 11, height: 11, borderRadius: 6, backgroundColor: STATUS_COLOR.now, opacity: pulse.interpolate({ inputRange: [1, 1.45], outputRange: [0.6, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [1, 1.45], outputRange: [1, 2.2] }) }] }} />
+      ) : null}
+      <Animated.View style={{ width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: st === 'soon' ? 'rgba(255,255,255,.7)' : STATUS_COLOR[st], backgroundColor: STATUS_COLOR[st], transform: [{ scale: pop }] }} />
+    </View>
+  );
+}
+
+export function TodayScreen({ s, onEdit, onFocus, onPlan, onSettings, onPrayers }: Props) {
+  const { c } = useTheme();
   const { toast } = usePop();
   const tick = usePrayerTick();
   const nowMin = minutesOf(s.now);
@@ -56,12 +98,8 @@ export function TodayScreen({ s, onEdit, onFocus, onPlan, onSettings, onPrayers 
             <Text style={{ color: c.teal, fontWeight: '700', fontSize: 13, paddingVertical: 6 }}>Widget and notifications ›</Text>
           </Pressable>
         </View>
-        <Pressable onPress={toggle} accessibilityLabel={dark ? 'Switch to light theme' : 'Switch to dark theme'} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
-          <Ionicons name={dark ? 'sunny-outline' : 'moon-outline'} size={22} color={c.ink} />
-        </Pressable>
-        <View accessibilityLabel={`Discipline score ${s.score}`} style={{ width: 60, height: 60, borderRadius: 30, borderWidth: 6, borderColor: accent.coral, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: c.ink, fontSize: 18, fontWeight: '800' }}>{s.score}</Text>
-        </View>
+        <ThemeBtn />
+        <ScoreRing score={s.score} />
       </View>
 
       {/* Slim prayer strip */}
@@ -72,7 +110,7 @@ export function TodayScreen({ s, onEdit, onFocus, onPlan, onSettings, onPrayers 
           <Text style={{ opacity: 0.8, fontSize: 14 }}>  in {fmtIn((np.at.getTime() - s.now.getTime()) / 60000)}</Text>
         </Text>
         {PRAYERS.map((p) => (
-          <View key={p.key} style={{ width: 11, height: 11, borderRadius: 6, marginLeft: 6, borderWidth: 1.5, borderColor: s.status[p.key] === 'soon' ? 'rgba(255,255,255,.7)' : STATUS_COLOR[s.status[p.key]], backgroundColor: STATUS_COLOR[s.status[p.key]] }} />
+          <Dot key={p.key} st={s.status[p.key]} />
         ))}
       </Pressable>
 

@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { useWiggle, usePop as useScalePop } from './motion';
 import { accent, useTheme } from './theme';
 
 export function Check({ on, color, size = 40, onPress, label }: { on: boolean; color?: string; size?: number; onPress: () => void; label: string }) {
   const { c } = useTheme();
   const col = color ?? accent.ok;
+  const pop = useScalePop(on);
   return (
+    <Animated.View style={{ transform: [{ scale: pop }] }}>
     <Pressable
       onPress={onPress}
       accessibilityRole="checkbox"
@@ -17,12 +20,14 @@ export function Check({ on, color, size = 40, onPress, label }: { on: boolean; c
     >
       {on ? <Ionicons name="checkmark" size={size * 0.55} color="#fff" /> : null}
     </Pressable>
+    </Animated.View>
   );
 }
 
 export function Bell({ on, onPress, label, small }: { on: boolean; onPress: () => void; label: string; small?: boolean }) {
   const { c } = useTheme();
   const s = small ? 36 : 44;
+  const rot = useWiggle(on);
   return (
     <Pressable
       onPress={onPress}
@@ -32,7 +37,9 @@ export function Bell({ on, onPress, label, small }: { on: boolean; onPress: () =
       hitSlop={4}
       style={{ width: s, height: s, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? accent.coral : c.line, backgroundColor: on ? accent.coral : 'transparent' }}
     >
-      <Ionicons name={on ? 'notifications' : 'notifications-off-outline'} size={small ? 16 : 20} color={on ? '#fff' : c.mute} />
+      <Animated.View style={{ transform: [{ rotate: rot }] }}>
+        <Ionicons name={on ? 'notifications' : 'notifications-off-outline'} size={small ? 16 : 20} color={on ? '#fff' : c.mute} />
+      </Animated.View>
     </Pressable>
   );
 }
@@ -43,7 +50,7 @@ export function Btn({ title, onPress, kind = 'plain', style }: { title: string; 
   const border = kind === 'primary' ? accent.coral : kind === 'danger' ? accent.coral : c.line;
   const fg = kind === 'primary' ? '#fff' : kind === 'danger' ? accent.coral : c.ink;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: border, backgroundColor: kind === 'plain' ? c.card : bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, opacity: pressed ? 0.7 : 1 }, style]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: border, backgroundColor: kind === 'plain' ? c.card : bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
       <Text style={{ color: fg, fontWeight: '700', fontSize: 16 }}>{title}</Text>
     </Pressable>
   );
@@ -127,7 +134,8 @@ export function PopProvider({ children }: { children: React.ReactNode }) {
     (text: string, kind: 'toast' | 'popup', ms: number) => {
       if (timer.current) clearTimeout(timer.current);
       setMsg({ text, kind });
-      Animated.timing(op, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+      op.setValue(0);
+      Animated.spring(op, { toValue: 1, friction: 7, tension: 90, useNativeDriver: true }).start();
       timer.current = setTimeout(() => Animated.timing(op, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => setMsg(null)), ms);
     },
     [op],
@@ -137,7 +145,7 @@ export function PopProvider({ children }: { children: React.ReactNode }) {
     <PopCtx.Provider value={value}>
       {children}
       {msg ? (
-        <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { opacity: op }]}>
+        <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { opacity: op.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: op.interpolate({ inputRange: [0, 1], outputRange: [-40, 0] }) }, { scale: op.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}>
           <Pressable
             onPress={() => op.setValue(0)}
             style={

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { AppState, Pressable, Text, View } from 'react-native';
+import { Animated, AppState, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { getTask, onChange } from './src/data/db';
 import type { AreaKey, Org, Task } from './src/domain/types';
@@ -11,6 +11,7 @@ import { FocusSheet, OrgSheet, PlanSheet, TaskSheet } from './src/screens/sheets
 import { TodayScreen } from './src/screens/TodayScreen';
 import { askPermission, rescheduleSoon, setupNotificationHandler } from './src/services/notifications';
 import { PopProvider } from './src/ui/kit';
+import { FadeIn, usePop } from './src/ui/motion';
 import { accent, ThemeProvider, useTheme } from './src/ui/theme';
 import { useToday } from './src/ui/useToday';
 import { updateWidgetSoon } from './src/widget/update';
@@ -24,6 +25,19 @@ const TABS: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap }[] 
   { key: 'prayers', label: 'Prayers', icon: 'moon-outline' },
   { key: 'review', label: 'Review', icon: 'stats-chart-outline' },
 ];
+
+function TabBtn({ t, on, onPress }: { t: (typeof TABS)[number]; on: boolean; onPress: () => void }) {
+  const { c } = useTheme();
+  const pop = usePop(on, 0.6);
+  return (
+    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', minHeight: 50, justifyContent: 'center' }}>
+      <Animated.View style={{ transform: [{ scale: pop }] }}>
+        <Ionicons name={t.icon} size={24} color={on ? c.teal : c.mute} />
+      </Animated.View>
+      <Text style={{ color: on ? c.teal : c.mute, fontSize: 12, fontWeight: '600' }}>{t.label}</Text>
+    </Pressable>
+  );
+}
 
 function Shell() {
   const s = useToday();
@@ -41,12 +55,14 @@ function Shell() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'left', 'right']}>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <View style={{ flex: 1 }}>
+        <FadeIn k={tab}>
         {tab === 'today' && (
           <TodayScreen s={s} onEdit={edit} onFocus={(t) => setFocus(t)} onPlan={() => setPlan(true)} onSettings={() => setSettings(true)} onPrayers={() => setTab('prayers')} />
         )}
         {tab === 'areas' && <AreasScreen s={s} open={area} setOpen={setArea} onEdit={edit} onOrg={(a, org) => setOrgSheet({ open: true, area: a, org })} />}
         {tab === 'prayers' && <PrayersScreen s={s} />}
         {tab === 'review' && <ReviewScreen s={s} />}
+        </FadeIn>
         <Pressable
           onPress={() => setTaskSheet({ open: true, id: null })}
           accessibilityLabel="Add task"
@@ -57,15 +73,9 @@ function Shell() {
       </View>
       <SafeAreaView edges={['bottom']} style={{ backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.line }}>
         <View style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: 4 }}>
-          {TABS.map((t) => {
-            const on = t.key === tab;
-            return (
-              <Pressable key={t.key} onPress={() => { setTab(t.key); if (t.key === 'areas') setArea(null); }} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', minHeight: 50, justifyContent: 'center' }}>
-                <Ionicons name={t.icon} size={24} color={on ? c.teal : c.mute} />
-                <Text style={{ color: on ? c.teal : c.mute, fontSize: 12, fontWeight: '600' }}>{t.label}</Text>
-              </Pressable>
-            );
-          })}
+          {TABS.map((t) => (
+            <TabBtn key={t.key} t={t} on={t.key === tab} onPress={() => { setTab(t.key); if (t.key === 'areas') setArea(null); }} />
+          ))}
         </View>
       </SafeAreaView>
 
