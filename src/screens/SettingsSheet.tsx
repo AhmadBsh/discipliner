@@ -1,0 +1,63 @@
+import React, { useEffect, useState } from 'react';
+import { Linking, Text, View } from 'react-native';
+import { NOTI_LABELS, type NotiKind } from '../domain/notifyPlan';
+import { addHabit, removeHabit, setSetting } from '../data/db';
+import type { TodayState } from '../data/today';
+import { askPermission, hasPermission, reschedule } from '../services/notifications';
+import { Btn, Field, Label, Sheet, ToggleRow, usePop } from '../ui/kit';
+import { useTheme } from '../ui/theme';
+import { fmtTime } from '../domain/dates';
+
+const BEDTIMES = [22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30, 24 * 60, 24 * 60 + 30];
+const REVIEWS = [21 * 60, 21 * 60 + 30, 22 * 60, 22 * 60 + 30, 23 * 60];
+
+export function SettingsSheet({ open, onClose, s }: { open: boolean; onClose: () => void; s: TodayState }) {
+  const { c } = useTheme();
+  const { toast } = usePop();
+  const [perm, setPerm] = useState<boolean | null>(null);
+  const [habit, setHabit] = useState('');
+  useEffect(() => {
+    if (open) hasPermission().then(setPerm).catch(() => setPerm(false));
+  }, [open]);
+  const noti = s.settings.noti;
+  const set = (k: NotiKind, v: boolean) => setSetting('noti', { ...noti, [k]: v });
+  const Pick = ({ list, value, onPick }: { list: number[]; value: number; onPick: (m: number) => void }) => (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+      {list.map((m) => (
+        <Btn key={m} title={fmtTime(m)} kind={m === value ? 'primary' : 'plain'} onPress={() => onPick(m)} style={{ marginRight: 8, marginBottom: 8, minHeight: 40 }} />
+      ))}
+    </View>
+  );
+  return (
+    <Sheet visible={open} onClose={onClose} title="Widget and notifications">
+      <Label>Home screen widget</Label>
+      <Text style={{ color: c.ink }}>
+        Long-press an empty spot on your home screen, tap Widgets, find Discipliner and drag "Today" onto the screen. It shows the next prayer, today's tasks and your score. Tap a task to tick it, or tap the orange bar to mark the current prayer prayed.
+      </Text>
+      <Label>Notifications</Label>
+      {perm === false ? (
+        <View>
+          <Text style={{ color: c.ink, marginBottom: 8 }}>Notifications are off for Discipliner. Turn them on so reminders can reach you.</Text>
+          <Btn title="Turn on notifications" kind="primary" onPress={async () => { const ok = await askPermission(); setPerm(ok); if (ok) { await reschedule(); toast('Notifications on'); } else Linking.openSettings(); }} />
+        </View>
+      ) : null}
+      {(Object.keys(NOTI_LABELS) as NotiKind[]).map((k) => (
+        <ToggleRow key={k} title={NOTI_LABELS[k].title} detail={NOTI_LABELS[k].detail} value={noti[k]} onChange={(v) => set(k, v)} />
+      ))}
+      <Label>Evening review time</Label>
+      <Pick list={REVIEWS} value={noti.reviewMin} onPick={(m) => setSetting('noti', { ...noti, reviewMin: m })} />
+      <Label>Bedtime (end of the Isha block)</Label>
+      <Pick list={BEDTIMES} value={s.settings.bedtimeMin} onPick={(m) => setSetting('bedtimeMin', m)} />
+      <Label>Daily habits</Label>
+      {s.habits.map((h) => (
+        <View key={h.id} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+          <Text style={{ color: c.ink, flex: 1, fontSize: 15 }}>{h.title}</Text>
+          <Btn title="Remove" onPress={() => removeHabit(h.id)} style={{ minHeight: 38 }} />
+        </View>
+      ))}
+      <Field label="New habit" value={habit} onChangeText={setHabit} placeholder="e.g. Read 10 pages" onSubmitEditing={() => { if (habit.trim()) { addHabit(habit); setHabit(''); } }} />
+      <Btn title="Add habit" onPress={() => { if (habit.trim()) { addHabit(habit); setHabit(''); } }} style={{ marginTop: 8 }} />
+      <Btn title="Done" kind="primary" onPress={onClose} style={{ marginTop: 18 }} />
+    </Sheet>
+  );
+}

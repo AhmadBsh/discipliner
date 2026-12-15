@@ -1,0 +1,30 @@
+import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
+import { togglePrayer, toggleTask } from '../data/db';
+import { readToday } from '../data/today';
+import type { PrayerKey } from '../domain/types';
+import { reschedule } from '../services/notifications';
+import { renderToday } from './TodayWidget';
+
+export const WIDGET_NAME = 'Today';
+
+export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
+  if (props.widgetInfo.widgetName !== WIDGET_NAME) return;
+  switch (props.widgetAction) {
+    case 'WIDGET_ADDED':
+    case 'WIDGET_UPDATE':
+    case 'WIDGET_RESIZED':
+      props.renderWidget(renderToday(readToday()));
+      if (props.widgetAction === 'WIDGET_UPDATE') await reschedule(); // keeps alerts fresh even if the app stays closed
+      break;
+    case 'WIDGET_CLICK': {
+      const d = props.clickActionData ?? {};
+      if (props.clickAction === 'TOGGLE_TASK' && typeof d.id === 'number') toggleTask(d.id);
+      if (props.clickAction === 'TOGGLE_PRAYER' && typeof d.prayer === 'string') togglePrayer(d.prayer as PrayerKey);
+      props.renderWidget(renderToday(readToday()));
+      await reschedule();
+      break;
+    }
+    default:
+      break;
+  }
+}

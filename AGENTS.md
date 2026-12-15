@@ -23,11 +23,13 @@ npx expo install --fix      # fix incompatible package versions
 
 Run lint and typecheck before declaring any task done.
 
-## Navigation & Routing
+## Navigation
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+This app uses a simple in-app tab bar in `App.tsx` (Today, Areas, Prayers, Review) and bottom sheets, not Expo Router. The entry is `index.ts`, which also registers the Android widget task handler. Keep pure logic in `src/domain` with tests.
+
+## Building
+
+APKs are built by `.github/workflows/android-apk.yml` (expo prebuild + Gradle) and published as GitHub releases, signed with `signing/discipliner.keystore` so updates install over the old app. No EAS account is used.
 
 ## Building with EAS
 
