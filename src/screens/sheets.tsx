@@ -38,10 +38,15 @@ function TimeSlots({ value, onChange, s }: { value: number | null; onChange: (m:
       </ScrollView>
       {value != null ? (
         <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 2 }}>
-            {[0, 15, 30, 45].map((m) => (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 2 }}>
+            {Array.from({ length: 12 }, (_, i) => i * 5).map((m) => (
               <Chip key={m} label={`:${String(m).padStart(2, '0')}`} on={value % 60 === m} onPress={() => onChange(Math.floor(value / 60) * 60 + m)} />
             ))}
+          </ScrollView>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+            <Chip label="− 1 min" on={false} onPress={() => onChange(Math.max(0, value - 1))} />
+            <Text style={{ color: c.ink, fontSize: 20, fontWeight: '800', marginRight: 8, minWidth: 84, textAlign: 'center' }}>{fmtTime(value)}</Text>
+            <Chip label="+ 1 min" on={false} onPress={() => onChange(Math.min(24 * 60 - 1, value + 1))} />
           </View>
           <Text style={{ color: c.mute, fontSize: 13 }}>
             Starts {fmtTime(value)} · after {PRAYERS.find((p) => p.key === blockAt(s.times, value))!.name}
