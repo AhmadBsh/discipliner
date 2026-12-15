@@ -3,7 +3,7 @@ import { Linking, Text, View } from 'react-native';
 import { NOTI_LABELS, type NotiKind } from '../domain/notifyPlan';
 import { addHabit, removeHabit, setSetting } from '../data/db';
 import type { TodayState } from '../data/today';
-import { askPermission, hasPermission, reschedule } from '../services/notifications';
+import { askExactAlarms, askPermission, exactAlarmsOk, hasPermission, reschedule, sendTest, upcoming } from '../services/notifications';
 import { Btn, Chip, Field, Label, Sheet, ToggleRow, usePop } from '../ui/kit';
 import { DEFAULT_WIDGET, type WidgetPrefs } from '../widget/prefs';
 import { useTheme } from '../ui/theme';
@@ -17,8 +17,17 @@ export function SettingsSheet({ open, onClose, s }: { open: boolean; onClose: ()
   const { toast } = usePop();
   const [perm, setPerm] = useState<boolean | null>(null);
   const [habit, setHabit] = useState('');
+  const [exact, setExact] = useState<boolean | null>(null);
+  const [next, setNext] = useState<{ title: string; at: Date }[]>([]);
+  const refreshDiag = () => {
+    exactAlarmsOk().then(setExact).catch(() => setExact(null));
+    upcoming().then(setNext).catch(() => setNext([]));
+  };
   useEffect(() => {
-    if (open) hasPermission().then(setPerm).catch(() => setPerm(false));
+    if (open) {
+      hasPermission().then(setPerm).catch(() => setPerm(false));
+      refreshDiag();
+    }
   }, [open]);
   const noti = s.settings.noti;
   const w = { ...DEFAULT_WIDGET, ...s.settings.widget };
@@ -51,6 +60,20 @@ export function SettingsSheet({ open, onClose, s }: { open: boolean; onClose: ()
         <View>
           <Text style={{ color: c.ink, marginBottom: 8 }}>Notifications are off for Discipliner. Turn them on so reminders can reach you.</Text>
           <Btn title="Turn on notifications" kind="primary" onPress={async () => { const ok = await askPermission(); setPerm(ok); if (ok) { await reschedule(); toast('Notifications on'); } else Linking.openSettings(); }} />
+        </View>
+      ) : null}
+      {perm && exact === false ? (
+        <View style={{ marginTop: 6 }}>
+          <Text style={{ color: '#e5484d', marginBottom: 8, fontWeight: '600' }}>Exact timing is off, so Android may deliver reminders late. Turn on "Alarms and reminders" for Discipliner.</Text>
+          <Btn title="Allow on-time reminders" kind="primary" onPress={async () => { await askExactAlarms(); await reschedule(); refreshDiag(); }} />
+        </View>
+      ) : null}
+      {perm ? (
+        <View style={{ marginTop: 8 }}>
+          <Text style={{ color: c.mute, fontSize: 13 }}>
+            {next.length ? 'Next: ' + next.map((n) => `${n.title} at ${fmtTime(n.at)}`).join(' · ') : 'No reminders scheduled yet.'}
+          </Text>
+          <Btn title="Send a test notification in 10 seconds" onPress={async () => { await sendTest(10); toast('Test coming in 10 seconds'); }} style={{ marginTop: 8 }} />
         </View>
       ) : null}
       {(Object.keys(NOTI_LABELS) as NotiKind[]).map((k) => (
