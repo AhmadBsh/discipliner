@@ -16,7 +16,7 @@ Everything is stored on the phone in SQLite.
 
 ## Getting the app
 
-Every push to `main` builds an APK on GitHub Actions and publishes it under **Releases**. Open the latest release on your phone, download the APK and open it. Android may ask you to allow installs from your browser the first time.
+Every push to `main` builds an APK on GitHub Actions and publishes it under **Releases**. Open the latest release on your phone, download the APK and open it. The first time, Android asks you to allow installs from your browser: tap Settings, turn on "Allow from this source", go back and tap Install. After installing, allow notifications when the app asks, then add the "Discipliner today" widget from your home screen's widget list.
 
 Every build is signed with the same key (`signing/discipliner.keystore`), so a new APK installs over the old one and keeps your data. The repository is public so GitHub builds are free; only install APKs from this repository's own Releases page.
 
