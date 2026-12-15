@@ -18,7 +18,7 @@ Everything is stored on the phone in SQLite.
 
 Every push to `main` builds an APK on GitHub Actions and publishes it under **Releases**. Open the latest release on your phone, download the APK and open it. Android may ask you to allow installs from your browser the first time.
 
-Every build is signed with the same key (`signing/discipliner.keystore`), so a new APK installs over the old one and keeps your data. Keep this repository private.
+Every build is signed with the same key (`signing/discipliner.keystore`), so a new APK installs over the old one and keeps your data. The repository is public so GitHub builds are free; only install APKs from this repository's own Releases page.
 
 ## Developing
 
