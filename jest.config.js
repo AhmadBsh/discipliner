@@ -1,3 +1,6 @@
+// Prayer-time tests assume the phone is in Damascus; set here so it works on Windows too.
+process.env.TZ = "Asia/Damascus";
+
 module.exports = {
   testEnvironment: 'node',
   roots: ['<rootDir>/src'],
