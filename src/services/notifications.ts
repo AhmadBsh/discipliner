@@ -1,3 +1,4 @@
+import { refreshLive } from './liveStatus';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { addDays } from '../domain/dates';
@@ -70,9 +71,7 @@ export async function upcoming(n = 3): Promise<{ title: string; at: Date }[]> {
   const list = await Notifications.getAllScheduledNotificationsAsync();
   return list
     .map((r) => {
-      const t = r.trigger as { value?: number; date?: number | string } | null;
-      const ms = typeof t?.value === 'number' ? t.value : t?.date != null ? new Date(t.date).getTime() : NaN;
-      return { title: r.content.title ?? '', at: new Date(ms) };
+      return { title: r.content.title ?? '', at: new Date(triggerMs(r.trigger)) };
     })
     .filter((x) => !isNaN(x.at.getTime()))
     .sort((a, b) => a.at.getTime() - b.at.getTime())
@@ -96,14 +95,21 @@ export function rescheduleSoon(delay = 600) {
   }, delay);
 }
 
+const sig = (title: string | null | undefined, body: string | null | undefined, at: number) => `${title ?? ''}|${body ?? ''}|${Math.round(at / 1000)}`;
+const triggerMs = (t: unknown): number => {
+  const x = t as { value?: number; date?: number | string } | null;
+  return typeof x?.value === 'number' ? x.value : x?.date != null ? new Date(x.date).getTime() : NaN;
+};
+
 export async function reschedule() {
   if (running) return rescheduleSoon(1000);
   running = true;
   try {
-    if (!(await hasPermission())) return;
-    await ensureChannels();
     const now = new Date();
     const st = readToday(now);
+    refreshLive(st); // widget refresh points work even without notification permission
+    if (!(await hasPermission())) return;
+    await ensureChannels();
     const days = Array.from({ length: DAYS_AHEAD }, (_, i) => (i === 0 ? st.times : prayerTimes(addDays(now, i))));
     const list = buildSchedule({
       now,
@@ -114,8 +120,13 @@ export async function reschedule() {
       habitsOpen: st.habits.filter((h) => !h.done).length,
       orgName: (id) => orgName(st.orgs, id),
     });
-    await Notifications.cancelAllScheduledNotificationsAsync();
+    // Only touch what changed: a full cancel-and-reschedule of ~50 alarms made widget taps feel stuck.
+    const have = new Map<string, string>();
+    for (const r of await Notifications.getAllScheduledNotificationsAsync()) have.set(r.identifier, sig(r.content.title, r.content.body, triggerMs(r.trigger)));
+    const want = new Set(list.map((n) => n.key));
+    for (const id of have.keys()) if (!want.has(id) && id !== 'test') await Notifications.cancelScheduledNotificationAsync(id);
     for (const n of list) {
+      if (have.get(n.key) === sig(n.title, n.body, n.at.getTime())) continue;
       await Notifications.scheduleNotificationAsync({
         identifier: n.key,
         content: { title: n.title, body: n.body, data: { kind: n.kind } },

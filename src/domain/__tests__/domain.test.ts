@@ -6,6 +6,7 @@ import { disciplineScore } from '../score';
 import { buildSchedule, DEFAULT_NOTI } from '../notifyPlan';
 import { quoteFor, QUOTES } from '../quotes';
 import type { Task } from '../types';
+import { changePoints, statusAt } from '../liveStatus';
 
 const day = new Date(2026, 11, 15, 12, 0);
 const T = prayerTimes(day);
@@ -110,5 +111,34 @@ describe('misc', () => {
     expect(fmtIn(125)).toBe('2 h 5 min');
     expect(quoteFor('fajr', 0)).toBe(QUOTES[5].ar);
     expect(quoteFor('fajr', 4)).toBe(QUOTES[5].ar);
+  });
+});
+
+describe('live status', () => {
+  const day = new Date(2026, 11, 16, 9, 0);
+  const t = prayerTimes(day);
+  const task = (id: number, title: string, startMin: number, minutes: number): any => ({ id, title, area: 'work', orgId: null, priority: 2, minutes, due: null, planDate: '2026-12-16', block: 'fajr', startMin, remind: true, doneAt: null, createdAt: 0 });
+  const slots = [
+    { task: task(1, 'Fix APIs', 9 * 60, 60), start: 9 * 60, end: 10 * 60 },
+    { task: task(2, 'Client call', 11 * 60, 30), start: 11 * 60, end: 11 * 60 + 30 },
+  ];
+  it('shows the current and next task, the due prayer and the next prayer', () => {
+    const s = statusAt(new Date(2026, 11, 16, 9, 30), t, slots, {}, 40);
+    expect(s.title).toBe('Now: Fix APIs · till 10:00 AM');
+    expect(s.body).toContain('Next: Client call at 11:00 AM');
+    expect(s.body).toContain('Dhuhr');
+    expect(s.body).toContain('Score 40');
+  });
+  it('asks to pray when a prayer is in its time and not ticked', () => {
+    const s = statusAt(new Date(t.dhuhr.getTime() + 5 * 60e3), t, slots, {}, 40);
+    expect(s.body).toMatch(/^Pray Dhuhr before/);
+    expect(statusAt(new Date(t.dhuhr.getTime() + 5 * 60e3), t, slots, { dhuhr: true }, 40).body).not.toMatch(/^Pray/);
+  });
+  it('lists future change points in order without duplicates', () => {
+    const pts = changePoints(new Date(2026, 11, 16, 9, 30), t, slots).map((d) => d.getTime());
+    expect(pts).toEqual([...new Set(pts)].sort((a, b) => a - b));
+    expect(pts).toContain(new Date(2026, 11, 16, 10, 0).getTime());
+    expect(pts).toContain(new Date(2026, 11, 16, 11, 0).getTime());
+    expect(pts).not.toContain(new Date(2026, 11, 16, 9, 0).getTime());
   });
 });

@@ -58,8 +58,10 @@ export interface Settings {
   hadithPopup: boolean;
   quoteCounters: Partial<Record<PrayerKey, number>>;
   widget: WidgetPrefs;
+  /** Sticky "Now and next" notification. */
+  liveStatus: boolean;
 }
-const DEFAULTS: Settings = { theme: null, noti: DEFAULT_NOTI, bedtimeMin: 23 * 60 + 30, hadithPopup: true, quoteCounters: {}, widget: DEFAULT_WIDGET };
+const DEFAULTS: Settings = { theme: null, noti: DEFAULT_NOTI, bedtimeMin: 23 * 60 + 30, hadithPopup: true, quoteCounters: {}, widget: DEFAULT_WIDGET, liveStatus: true };
 
 export function getSettings(): Settings {
   const rows = db().getAllSync<{ key: string; value: string }>('SELECT key, value FROM settings');

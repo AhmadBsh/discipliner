@@ -1,6 +1,6 @@
 import React from 'react';
 import { FlexWidget, ListWidget, TextWidget } from 'react-native-android-widget';
-import { fmtIn, fmtTime } from '../domain/dates';
+import { fmtTime } from '../domain/dates';
 import type { TodayState } from '../data/today';
 import { orgName } from '../data/today';
 import { AREAS, PRAYERS } from '../domain/types';
@@ -29,7 +29,6 @@ function Body({ s, mode, size }: { s: TodayState; mode: 'light' | 'dark'; size: 
   const tiny = size.height < 100; // one row only
   const short = size.height < 190; // no list, just the next task
   const np = s.nextPrayer;
-  const mins = (np.at.getTime() - s.now.getTime()) / 60000;
   const open = s.slots.filter((x) => !x.task.doneAt);
   const due = PRAYERS.find((k) => s.status[k.key] === 'now');
   const showTasks = p.tasks && !tiny;
@@ -39,7 +38,7 @@ function Body({ s, mode, size }: { s: TodayState; mode: 'light' | 'dark'; size: 
       {p.prayer ? (
         <FlexWidget style={{ flexDirection: 'column' }}>
           <TextWidget text={`${np.name} ${fmtTime(np.at)}`} style={{ fontSize: narrow ? 13 : 15, fontWeight: '700', color: ink }} />
-          <TextWidget text={`in ${fmtIn(mins)}`} style={{ fontSize: 12, color: mute }} />
+          <TextWidget text={np.tomorrow ? 'tomorrow' : due ? `Pray ${due.name} first` : 'next prayer'} style={{ fontSize: 12, color: mute }} />
         </FlexWidget>
       ) : (
         <TextWidget text="Today" style={{ fontSize: 15, fontWeight: '700', color: ink }} />

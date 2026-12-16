@@ -55,6 +55,13 @@ export function SettingsSheet({ open, onClose, s }: { open: boolean; onClose: ()
           <Chip key={k} label={l} on={w.style === k} onPress={() => setW({ style: k })} />
         ))}
       </View>
+      <Label>Sticky notification</Label>
+      <ToggleRow
+        title="Show Now and next in the notification bar"
+        detail="A quiet notification that stays at the top with your current task, what's next, the next prayer and your score. It updates on time even when the app is closed."
+        value={s.settings.liveStatus}
+        onChange={(v) => setSetting('liveStatus', v)}
+      />
       <Label>Notifications</Label>
       {perm === false ? (
         <View>
