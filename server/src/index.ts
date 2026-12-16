@@ -59,7 +59,8 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const [secret, route] = url.pathname.split('/').filter(Boolean);
-    if (!env.SECRET || env.SECRET.length < 24 || !same(secret ?? '', env.SECRET)) return new Response('Not found', { status: 404 });
+    const key = (env.SECRET ?? '').trim(); // a secret piped in on Windows can carry a trailing newline
+    if (key.length < 24 || !same(secret ?? '', key)) return new Response('Not found', { status: 404 });
 
     if (route === 'mcp') {
       if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { allow: 'POST' } });
