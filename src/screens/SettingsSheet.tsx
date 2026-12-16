@@ -3,6 +3,7 @@ import { Linking, Text, View } from 'react-native';
 import { NOTI_LABELS, type NotiKind } from '../domain/notifyPlan';
 import { addHabit, removeHabit, setSetting } from '../data/db';
 import type { TodayState } from '../data/today';
+import { appVersionLabel } from '../services/appUpdates';
 import { baseUrl, syncNow } from '../services/sync';
 import { askExactAlarms, askPermission, exactAlarmsOk, hasPermission, reschedule, sendTest, upcoming } from '../services/notifications';
 import { Btn, Chip, Field, Label, Sheet, ToggleRow, usePop } from '../ui/kit';
@@ -137,6 +138,7 @@ export function SettingsSheet({ open, onClose, s }: { open: boolean; onClose: ()
       <Field label="New habit" value={habit} onChangeText={setHabit} placeholder="e.g. Read 10 pages" onSubmitEditing={() => { if (habit.trim()) { addHabit(habit); setHabit(''); } }} />
       <Btn title="Add habit" onPress={() => { if (habit.trim()) { addHabit(habit); setHabit(''); } }} style={{ marginTop: 8 }} />
       <Btn title="Done" kind="primary" onPress={onClose} style={{ marginTop: 18 }} />
+      <Text style={{ color: c.mute, fontSize: 12, marginTop: 18, textAlign: 'center' }}>Discipliner {appVersionLabel()}</Text>
     </Sheet>
   );
 }

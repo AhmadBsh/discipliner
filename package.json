@@ -6,10 +6,14 @@
     "@expo/vector-icons": "^15.0.2",
     "adhan": "^4.4.6",
     "expo": "~58.1.3",
+    "expo-application": "~58.1.2",
+    "expo-file-system": "~58.0.18",
+    "expo-intent-launcher": "~58.0.3",
     "expo-notifications": "~58.1.11",
     "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
+    "expo-updates": "~58.0.23",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-android-widget": "^0.26.1",
@@ -26,7 +30,9 @@
     "start": "expo start",
     "android": "expo run:android",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "publish-update": "node scripts/publish.mjs update",
+    "publish-apk": "node scripts/publish.mjs apk"
   },
   "private": true
 }

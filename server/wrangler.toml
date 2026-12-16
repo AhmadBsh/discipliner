@@ -9,3 +9,8 @@ database_name = "discipliner"
 database_id = "01a7a8d0-9858-4118-b64a-334c44e0c554"
 
 # The secret path segment is set with: npx wrangler secret put SECRET
+
+[[kv_namespaces]]
+binding = "UPDATES"
+# Created with `wrangler kv namespace create UPDATES`
+id = "REPLACE_WITH_KV_ID"

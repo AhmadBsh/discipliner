@@ -12,6 +12,7 @@ import { TodayScreen } from './src/screens/TodayScreen';
 import { askPermission, rescheduleSoon, setupNotificationHandler } from './src/services/notifications';
 import { syncNow, syncSoon } from './src/services/sync';
 import { PopProvider } from './src/ui/kit';
+import { UpdateBanner } from './src/ui/UpdateBanner';
 import { FadeIn, usePop } from './src/ui/motion';
 import { accent, ThemeProvider, useTheme } from './src/ui/theme';
 import { useToday } from './src/ui/useToday';
@@ -57,6 +58,7 @@ function Shell() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'left', 'right']}>
       <StatusBar style={dark ? 'light' : 'dark'} />
+      <UpdateBanner />
       <View style={{ flex: 1 }}>
         <FadeIn k={tab}>
         {tab === 'today' && (

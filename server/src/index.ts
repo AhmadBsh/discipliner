@@ -1,8 +1,10 @@
 import { sync } from './store';
+import { publicUpdates, secretUpdates } from './updates';
 import { callTool, INSTRUCTIONS, TOOLS } from './tools';
 
 export interface Env {
   DB: D1Database;
+  UPDATES: KVNamespace;
   /** Long random string; the only thing that guards the connector. Set with `wrangler secret put SECRET`. */
   SECRET: string;
 }
@@ -58,7 +60,9 @@ async function handleRpc(env: Env, m: Rpc): Promise<unknown | null> {
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
-    const [secret, route] = url.pathname.split('/').filter(Boolean);
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (parts[0] === 'updates' && req.method === 'GET') return publicUpdates(req, env, parts);
+    const [secret, route] = parts;
     const key = (env.SECRET ?? '').trim(); // a secret piped in on Windows can carry a trailing newline
     if (key.length < 24 || !same(secret ?? '', key)) return new Response('Not found', { status: 404 });
 
@@ -85,6 +89,8 @@ export default {
         return json({ error: (e as Error).message }, 400);
       }
     }
+
+    if (route === 'updates') return secretUpdates(req, env, parts.slice(1));
 
     if (route === undefined) return json({ ok: true, name: 'Discipliner connector' });
     return new Response('Not found', { status: 404 });

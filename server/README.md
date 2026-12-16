@@ -28,3 +28,18 @@ Then:
 - Phone: Discipliner → Widget and notifications → Claude connector → paste `https://discipliner-connector.<you>.workers.dev/<SECRET>` → Connect.
 
 Local test: put `SECRET="…"` in `.dev.vars`, run `npx wrangler d1 execute discipliner --local --file=schema.sql` and `npx wrangler dev`.
+
+## App updates (no reinstalling)
+
+The same Worker serves app updates from a KV namespace:
+
+```bash
+npx wrangler kv namespace create UPDATES    # put the printed id into wrangler.toml, then deploy again
+```
+
+Create `server/.publish.json` (not in git): `{"url": "https://discipliner-connector.<you>.workers.dev", "secret": "<SECRET>"}`. Then, from the repo root:
+
+- JS-only change (screens, logic, text): `npm run publish-update`. The app downloads it on its own and shows "A new version is ready · Restart".
+- Native change (new native module, permission, widget/alarm Kotlin, app.json plugins): bump both `runtimeVersion` and `android.versionCode` in app.json, build the APK, then `npm run publish-apk -- <path-to-apk> "what's new"`. The app shows "Install", downloads it and opens Android's installer.
+
+JS updates only go to apps with the same `runtimeVersion`, so an old APK never gets code that needs newer native parts.

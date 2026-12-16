@@ -49,3 +49,7 @@ Docs: https://docs.expo.dev/eas/index.md
 ## Claude connector
 
 `server/` is a Cloudflare Worker (MCP tools + `/sync`) deployed with wrangler from the person's PC (see `server/README.md`). The app syncs through `src/services/sync.ts`; local rows carry `uid`, `updated_at` and `dirty`, kept up to date by SQLite triggers (migration v2 in `src/data/db.ts`). Deletes go through the `tombstones` table. Newest change wins.
+
+## Shipping updates
+
+Self-hosted expo-updates on the connector Worker (`server/src/updates.ts`, KV `UPDATES`). JS changes: `npm run publish-update` on the PC. Native changes: bump `runtimeVersion` + `android.versionCode` together, build, `npm run publish-apk -- <apk>`. The in-app banner is `src/ui/UpdateBanner.tsx`.
