@@ -3,6 +3,7 @@ import { togglePrayer, toggleTask } from '../data/db';
 import { readToday } from '../data/today';
 import type { PrayerKey } from '../domain/types';
 import { reschedule } from '../services/notifications';
+import { syncNow } from '../services/sync';
 import { renderToday } from './TodayWidget';
 
 export const WIDGET_NAME = 'Today';
@@ -14,7 +15,12 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
     case 'WIDGET_UPDATE':
     case 'WIDGET_RESIZED':
       props.renderWidget(renderToday(readToday(), props.widgetInfo));
-      if (props.widgetAction === 'WIDGET_UPDATE') await reschedule(); // keeps alerts fresh even if the app stays closed
+      if (props.widgetAction === 'WIDGET_UPDATE') {
+        // Runs at every prayer/task change point and about every 30 min: pull what Claude added, keep alerts fresh.
+        await syncNow(10000);
+        props.renderWidget(renderToday(readToday(), props.widgetInfo));
+        await reschedule();
+      }
       break;
     case 'WIDGET_CLICK': {
       const d = props.clickActionData ?? {};
@@ -22,6 +28,7 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
       if (props.clickAction === 'TOGGLE_PRAYER' && typeof d.prayer === 'string') togglePrayer(d.prayer as PrayerKey);
       props.renderWidget(renderToday(readToday(), props.widgetInfo));
       await reschedule();
+      await syncNow(10000);
       break;
     }
     default:

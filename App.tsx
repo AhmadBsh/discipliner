@@ -10,6 +10,7 @@ import { SettingsSheet } from './src/screens/SettingsSheet';
 import { FocusSheet, OrgSheet, PlanSheet, TaskSheet } from './src/screens/sheets';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { askPermission, rescheduleSoon, setupNotificationHandler } from './src/services/notifications';
+import { syncNow, syncSoon } from './src/services/sync';
 import { PopProvider } from './src/ui/kit';
 import { FadeIn, usePop } from './src/ui/motion';
 import { accent, ThemeProvider, useTheme } from './src/ui/theme';
@@ -93,19 +94,25 @@ export default function App() {
   useEffect(() => {
     // Ask once for notifications, then keep alerts and the widget in step with every change.
     askPermission().finally(() => rescheduleSoon(0));
+    void syncNow();
     const off = onChange(() => {
       rescheduleSoon();
       updateWidgetSoon();
+      syncSoon();
     });
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') {
         rescheduleSoon(0);
         updateWidgetSoon();
+        void syncNow();
       }
     });
+    // Pick up what Claude adds while the app is open.
+    const iv = setInterval(() => AppState.currentState === 'active' && void syncNow(), 3 * 60_000);
     return () => {
       off();
       sub.remove();
+      clearInterval(iv);
     };
   }, []);
   return (

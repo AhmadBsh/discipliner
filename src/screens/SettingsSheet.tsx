@@ -3,6 +3,7 @@ import { Linking, Text, View } from 'react-native';
 import { NOTI_LABELS, type NotiKind } from '../domain/notifyPlan';
 import { addHabit, removeHabit, setSetting } from '../data/db';
 import type { TodayState } from '../data/today';
+import { baseUrl, syncNow } from '../services/sync';
 import { askExactAlarms, askPermission, exactAlarmsOk, hasPermission, reschedule, sendTest, upcoming } from '../services/notifications';
 import { Btn, Chip, Field, Label, Sheet, ToggleRow, usePop } from '../ui/kit';
 import { DEFAULT_WIDGET, type WidgetPrefs } from '../widget/prefs';
@@ -17,6 +18,7 @@ export function SettingsSheet({ open, onClose, s }: { open: boolean; onClose: ()
   const { toast } = usePop();
   const [perm, setPerm] = useState<boolean | null>(null);
   const [habit, setHabit] = useState('');
+  const [link, setLink] = useState('');
   const [exact, setExact] = useState<boolean | null>(null);
   const [next, setNext] = useState<{ title: string; at: Date }[]>([]);
   const refreshDiag = () => {
@@ -55,6 +57,41 @@ export function SettingsSheet({ open, onClose, s }: { open: boolean; onClose: ()
           <Chip key={k} label={l} on={w.style === k} onPress={() => setW({ style: k })} />
         ))}
       </View>
+      <Label>Claude connector</Label>
+      {s.settings.syncUrl ? (
+        <View>
+          <Text style={{ color: c.ink, fontSize: 14 }}>
+            Connected. Claude can read and change your tasks from any chat.
+          </Text>
+          <Text style={{ color: s.settings.syncStatus && !s.settings.syncStatus.ok ? '#e5484d' : c.mute, fontSize: 13, marginTop: 4 }}>
+            {s.settings.syncStatus
+              ? (s.settings.syncStatus.ok ? 'Last synced ' : 'Last try failed ') + fmtTime(new Date(s.settings.syncStatus.at)) + (s.settings.syncStatus.msg ? ` · ${s.settings.syncStatus.msg}` : '')
+              : 'Not synced yet'}
+          </Text>
+          <View style={{ flexDirection: 'row', marginTop: 8 }}>
+            <Btn title="Sync now" onPress={async () => { await syncNow(); toast('Synced'); }} style={{ flex: 1, marginRight: 8 }} />
+            <Btn title="Disconnect" kind="danger" onPress={() => { setSetting('syncUrl', null); setSetting('syncRev', 0, true); }} style={{ flex: 1 }} />
+          </View>
+        </View>
+      ) : (
+        <View>
+          <Text style={{ color: c.mute, fontSize: 13 }}>Paste your connector link so Claude chats can add and organise your tasks.</Text>
+          <Field label="Connector link" value={link} onChangeText={setLink} placeholder="https://…workers.dev/…" autoCapitalize="none" autoCorrect={false} />
+          <Btn
+            title="Connect"
+            kind="primary"
+            style={{ marginTop: 8 }}
+            onPress={async () => {
+              if (!/^https:\/\/\S+\/\S{24,}/.test(link.trim())) return toast('That link looks incomplete');
+              setSetting('syncUrl', baseUrl(link));
+              setSetting('syncRev', 0, true);
+              setLink('');
+              await syncNow();
+              toast('Connected');
+            }}
+          />
+        </View>
+      )}
       <Label>Sticky notification</Label>
       <ToggleRow
         title="Show Now and next in the notification bar"

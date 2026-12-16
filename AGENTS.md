@@ -45,3 +45,7 @@ Docs: https://docs.expo.dev/eas/index.md
 ## Local native module
 
 `modules/live-status` is a local Expo module (Kotlin, autolinked). It sets exact alarms at each change point (prayer start/end, task start/end, midnight) that redraw the home screen widget and update the sticky "Now and next" notification while the app is closed. JS wrapper: `modules/live-status/index.ts`; the status text comes from `src/domain/liveStatus.ts`.
+
+## Claude connector
+
+`server/` is a Cloudflare Worker (MCP tools + `/sync`) deployed with wrangler from the person's PC (see `server/README.md`). The app syncs through `src/services/sync.ts`; local rows carry `uid`, `updated_at` and `dirty`, kept up to date by SQLite triggers (migration v2 in `src/data/db.ts`). Deletes go through the `tombstones` table. Newest change wins.

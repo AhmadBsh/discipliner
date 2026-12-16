@@ -37,6 +37,39 @@ function migrate(d: SQLite.SQLiteDatabase) {
       d.runSync('INSERT INTO habits (title) VALUES (?)', t);
     d.execSync('PRAGMA user_version = 1');
   }
+  if (v < 2) {
+    // Sync with the Claude connector: every task and org gets a stable uid, a change time and a dirty flag.
+    // Triggers keep them current for all writes, except while the sync itself is applying server rows.
+    const NOW = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
+    d.execSync(`
+      ALTER TABLE tasks ADD COLUMN uid TEXT;
+      ALTER TABLE tasks ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE tasks ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE orgs ADD COLUMN uid TEXT;
+      ALTER TABLE orgs ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE orgs ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1;
+      UPDATE tasks SET uid = lower(hex(randomblob(8))), updated_at = ${NOW} WHERE uid IS NULL;
+      UPDATE orgs SET uid = lower(hex(randomblob(8))), updated_at = ${NOW} WHERE uid IS NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS tasks_uid ON tasks(uid);
+      CREATE UNIQUE INDEX IF NOT EXISTS orgs_uid ON orgs(uid);
+      CREATE TABLE IF NOT EXISTS tombstones (kind TEXT NOT NULL, uid TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, uid));
+      CREATE TABLE IF NOT EXISTS sync_flag (applying INTEGER NOT NULL);
+      INSERT INTO sync_flag (applying) VALUES (0);
+      CREATE TRIGGER tasks_ins AFTER INSERT ON tasks WHEN (SELECT applying FROM sync_flag) = 0 BEGIN
+        UPDATE tasks SET uid = COALESCE(NEW.uid, lower(hex(randomblob(8)))), updated_at = ${NOW}, dirty = 1 WHERE id = NEW.id; END;
+      CREATE TRIGGER tasks_upd AFTER UPDATE OF title, area, org_id, priority, minutes, due, plan_date, block, start_min, remind, done_at ON tasks
+        WHEN (SELECT applying FROM sync_flag) = 0 BEGIN UPDATE tasks SET updated_at = ${NOW}, dirty = 1 WHERE id = NEW.id; END;
+      CREATE TRIGGER tasks_del AFTER DELETE ON tasks WHEN (SELECT applying FROM sync_flag) = 0 AND OLD.uid IS NOT NULL BEGIN
+        INSERT OR REPLACE INTO tombstones (kind, uid, at) VALUES ('task', OLD.uid, ${NOW}); END;
+      CREATE TRIGGER orgs_ins AFTER INSERT ON orgs WHEN (SELECT applying FROM sync_flag) = 0 BEGIN
+        UPDATE orgs SET uid = COALESCE(NEW.uid, lower(hex(randomblob(8)))), updated_at = ${NOW}, dirty = 1 WHERE id = NEW.id; END;
+      CREATE TRIGGER orgs_upd AFTER UPDATE OF area, name ON orgs WHEN (SELECT applying FROM sync_flag) = 0 BEGIN
+        UPDATE orgs SET updated_at = ${NOW}, dirty = 1 WHERE id = NEW.id; END;
+      CREATE TRIGGER orgs_del AFTER DELETE ON orgs WHEN (SELECT applying FROM sync_flag) = 0 AND OLD.uid IS NOT NULL BEGIN
+        INSERT OR REPLACE INTO tombstones (kind, uid, at) VALUES ('org', OLD.uid, ${NOW}); END;
+      PRAGMA user_version = 2;
+    `);
+  }
 }
 
 // ---------- change events ----------
@@ -46,7 +79,8 @@ export function onChange(fn: Listener): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
-function changed() {
+/** Tell every screen, the widget, alarms and the sync that data changed. */
+export function changed() {
   listeners.forEach((f) => f());
 }
 
@@ -60,8 +94,13 @@ export interface Settings {
   widget: WidgetPrefs;
   /** Sticky "Now and next" notification. */
   liveStatus: boolean;
+  /** Claude connector link (https://…/<secret>); null = not connected. */
+  syncUrl: string | null;
+  /** Last server revision pulled, and the last sync result for Settings. */
+  syncRev: number;
+  syncStatus: { at: string; ok: boolean; msg?: string } | null;
 }
-const DEFAULTS: Settings = { theme: null, noti: DEFAULT_NOTI, bedtimeMin: 23 * 60 + 30, hadithPopup: true, quoteCounters: {}, widget: DEFAULT_WIDGET, liveStatus: true };
+const DEFAULTS: Settings = { theme: null, noti: DEFAULT_NOTI, bedtimeMin: 23 * 60 + 30, hadithPopup: true, quoteCounters: {}, widget: DEFAULT_WIDGET, liveStatus: true, syncUrl: null, syncRev: 0, syncStatus: null };
 
 export function getSettings(): Settings {
   const rows = db().getAllSync<{ key: string; value: string }>('SELECT key, value FROM settings');
