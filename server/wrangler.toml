@@ -5,7 +5,7 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "discipliner"
-# Filled in by `wrangler d1 create discipliner` (see README.md)
-database_id = "REPLACE_WITH_DATABASE_ID"
+# Created with `wrangler d1 create discipliner`
+database_id = "01a7a8d0-9858-4118-b64a-334c44e0c554"
 
 # The secret path segment is set with: npx wrangler secret put SECRET
