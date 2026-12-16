@@ -79,7 +79,7 @@ export function TodayScreen({ s, onEdit, onFocus, onPlan, onSettings, onPrayers 
   const { c } = useTheme();
   const { toast } = usePop();
   const tick = usePrayerTick();
-  const nowMin = minutesOf(s.now);
+  const nowMin = s.nowMin;
   const lbl = (t: Task) => AREAS[t.area].name + (orgName(s.orgs, t.orgId) ? ' · ' + orgName(s.orgs, t.orgId) : '');
   const bellToggle = (sl: Slot) => {
     updateTask(sl.task.id, { remind: !sl.task.remind });

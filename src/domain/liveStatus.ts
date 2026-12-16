@@ -1,8 +1,10 @@
-import { addDays, atMinutes, fmtTime, minutesOf } from './dates';
-import { nextPrayer, prayerStatus, prayerTimes, windowEnd, type DayTimes } from './prayer';
+import { addDays, atMinutes, fmtTime } from './dates';
+import { dayMinutes, nextPrayer, prayerStatus, prayerTimes, windowEnd, type DayTimes } from './prayer';
 import { nowAndNext, type Slot } from './schedule';
 import type { PrayerKey } from './types';
 import { PRAYERS } from './types';
+
+const midnightOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 export interface StatusPoint {
   at: Date;
@@ -12,12 +14,13 @@ export interface StatusPoint {
 
 /** Moments today (and up to tomorrow's Fajr) when what the widget and status line show changes. */
 export function changePoints(now: Date, times: DayTimes, slots: Slot[]): Date[] {
-  const tomorrow = prayerTimes(addDays(now, 1));
+  const day = midnightOf(times.fajr);
+  const tomorrow = prayerTimes(addDays(day, 1));
+  // the prayer day ends at tomorrow's Fajr, which starts the next day
   const pts: Date[] = [times.fajr, times.sunrise, times.dhuhr, times.asr, times.maghrib, times.isha, tomorrow.fajr, tomorrow.sunrise];
-  pts.push(atMinutes(addDays(now, 1), 0)); // midnight: new day
   for (const s of slots) {
     if (s.task.doneAt) continue;
-    pts.push(atMinutes(now, s.start), atMinutes(now, s.end));
+    pts.push(atMinutes(day, s.start), atMinutes(day, s.end));
   }
   const seen = new Set<number>();
   return pts
@@ -30,12 +33,14 @@ export function changePoints(now: Date, times: DayTimes, slots: Slot[]): Date[] 
 
 /** The one-glance status line for a moment, assuming nothing else gets ticked before then. */
 export function statusAt(at: Date, times: DayTimes, slots: Slot[], prayed: Partial<Record<PrayerKey, boolean>>, score: number): { title: string; body: string } {
-  const sameDay = at.toDateString() === times.fajr.toDateString();
-  const { current, next } = sameDay ? nowAndNext(slots, minutesOf(at)) : {};
+  const day = midnightOf(times.fajr);
+  const nextFajr = prayerTimes(addDays(day, 1)).fajr;
+  const sameDay = at < nextFajr;
+  const { current, next } = sameDay ? nowAndNext(slots, dayMinutes(at, day)) : {};
   const title = current ? `Now: ${current.task.title} · till ${fmtTime(current.end)}` : next ? 'Free time' : 'Nothing planned';
   const parts: string[] = [];
-  const due = sameDay ? PRAYERS.find((p) => prayerStatus(times, p.key, !!prayed[p.key], at) === 'now') : undefined;
-  if (due) parts.push(`Pray ${due.name} before ${fmtTime(windowEnd(times, due.key))}`);
+  const due = sameDay ? PRAYERS.find((p) => prayerStatus(times, p.key, !!prayed[p.key], at, nextFajr) === 'now') : undefined;
+  if (due) parts.push(`Pray ${due.name} before ${fmtTime(windowEnd(times, due.key, nextFajr))}`);
   if (next) parts.push(`Next: ${next.task.title} at ${fmtTime(next.start)}`);
   const np = nextPrayer(at);
   parts.push(`${np.name} ${fmtTime(np.at)}`);

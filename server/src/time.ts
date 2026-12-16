@@ -16,8 +16,11 @@ export function nowWall(): Date {
   return toWall(new Date());
 }
 
+/** The prayer day runs Fajr to next Fajr: before Fajr it is still yesterday. */
 export function todayKey(): string {
-  return dayKey(nowWall());
+  const wall = nowWall();
+  const cal = dayKey(wall);
+  return wall < wallTimes(cal).fajr ? dayKey(addDays(parseDay(cal), -1)) : cal;
 }
 
 /** "today" | "tomorrow" | "YYYY-MM-DD" → day key. */
@@ -25,7 +28,7 @@ export function resolveDay(day: string | null | undefined): string | null {
   if (day == null || day === '') return null;
   const d = day.trim().toLowerCase();
   if (d === 'today') return todayKey();
-  if (d === 'tomorrow') return dayKey(addDays(nowWall(), 1));
+  if (d === 'tomorrow') return dayKey(addDays(parseDay(todayKey()), 1));
   if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
   throw new Error(`Day must be "today", "tomorrow" or YYYY-MM-DD, got "${day}"`);
 }

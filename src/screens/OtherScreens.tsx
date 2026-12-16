@@ -170,7 +170,7 @@ export function PrayersScreen({ s }: { s: TodayState }) {
     return parts.length ? parts.join(' · ') : 'No reminders';
   };
   const tick = usePrayerTick();
-  const days = Array.from({ length: 7 }, (_, i) => addDays(s.now, i - 6));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(s.dayDate, i - 6));
   const keys = days.map((d) => dayKey(d));
   const hist = prayerHistory(keys);
   const rows = [{ key: 'fajr', name: 'Fajr' }, { key: 'sunrise', name: 'Sunrise' }, ...PRAYERS.slice(1)] as const;
@@ -236,7 +236,7 @@ export function PrayersScreen({ s }: { s: TodayState }) {
 // ---------- Review ----------
 export function ReviewScreen({ s }: { s: TodayState }) {
   const { c } = useTheme();
-  const days = Array.from({ length: 7 }, (_, i) => addDays(s.now, i - 6));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(s.dayDate, i - 6));
   const keys = days.map((d) => dayKey(d));
   const sc = scores(keys);
   sc[s.day] = s.score;
@@ -247,7 +247,7 @@ export function ReviewScreen({ s }: { s: TodayState }) {
   const [streak] = useState(() => {
     let n = 0;
     for (let i = 0; i < 365; i++) {
-      const k = dayKey(addDays(s.now, -i));
+      const k = dayKey(addDays(s.dayDate, -i));
       const h = prayerHistory([k])[k];
       const all = PRAYERS.every((p) => h[p.key]);
       if (all) n++;

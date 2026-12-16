@@ -1,6 +1,6 @@
 import { dayKey, fmtIn, fmtTime, minutesOf } from '../dates';
 import { suggestPlan, urgency } from '../planner';
-import { blockAt, blocks, nextPrayer, prayerStatus, prayerTimes } from '../prayer';
+import { blockAt, blocks, nextPrayer, prayerDay, prayerDayKey, prayerStatus, prayerTimes, windowEnd } from '../prayer';
 import { layoutDay, nowAndNext } from '../schedule';
 import { disciplineScore } from '../score';
 import { buildSchedule, DEFAULT_NOTI } from '../notifyPlan';
@@ -140,5 +140,22 @@ describe('live status', () => {
     expect(pts).toContain(new Date(2026, 11, 16, 10, 0).getTime());
     expect(pts).toContain(new Date(2026, 11, 16, 11, 0).getTime());
     expect(pts).not.toContain(new Date(2026, 11, 16, 9, 0).getTime());
+  });
+});
+
+describe('prayer day (Fajr to Fajr)', () => {
+  it('stays on the previous day after midnight until Fajr', () => {
+    const late = new Date(2026, 11, 17, 1, 30);
+    expect(prayerDayKey(late)).toBe('2026-12-16');
+    expect(prayerDay(late).getDate()).toBe(16);
+    const t = prayerTimes(prayerDay(late));
+    const nextFajr = prayerTimes(new Date(2026, 11, 17)).fajr;
+    expect(prayerStatus(t, 'isha', false, late, nextFajr)).toBe('now');
+    expect(windowEnd(t, 'isha', nextFajr)).toEqual(nextFajr);
+  });
+  it('starts the new day at Fajr', () => {
+    const fajr = prayerTimes(new Date(2026, 11, 17)).fajr;
+    expect(prayerDayKey(new Date(fajr.getTime() - 60e3))).toBe('2026-12-16');
+    expect(prayerDayKey(new Date(fajr.getTime() + 60e3))).toBe('2026-12-17');
   });
 });

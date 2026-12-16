@@ -96,8 +96,8 @@ export function TaskSheet({ open, onClose, editId, defaultArea, s }: { open: boo
   const dueOpts: [string, string | null][] = [
     ['No due date', null],
     ['Today', today],
-    ['Tomorrow', dayKey(addDays(s.now, 1))],
-    ['In a week', dayKey(addDays(s.now, 7))],
+    ['Tomorrow', dayKey(addDays(s.dayDate, 1))],
+    ['In a week', dayKey(addDays(s.dayDate, 7))],
   ];
 
   const save = () => {
@@ -219,7 +219,7 @@ export function OrgSheet({ open, onClose, area, org, s }: { open: boolean; onClo
 export function PlanSheet({ open, onClose, s }: { open: boolean; onClose: () => void; s: TodayState }) {
   const { c } = useTheme();
   const { toast } = usePop();
-  const r = open ? suggestPlan(s.tasks.filter((t) => !t.doneAt && !(t.planDate === s.day && t.block && t.startMin != null)), s.blocks, minutesOf(s.now), s.day) : null;
+  const r = open ? suggestPlan(s.tasks.filter((t) => !t.doneAt && !(t.planDate === s.day && t.block && t.startMin != null)), s.blocks, s.nowMin, s.day) : null;
   const byId = new Map(s.tasks.map((t) => [t.id, t]));
   return (
     <Sheet visible={open} onClose={onClose} title="Suggested plan for today">

@@ -1,5 +1,5 @@
 import * as SQLite from 'expo-sqlite';
-import { dayKey } from '../domain/dates';
+import { prayerDayKey as dayKey } from '../domain/prayer';
 import { DEFAULT_NOTI, type NotiSettings } from '../domain/notifyPlan';
 import { DEFAULT_WIDGET, type WidgetPrefs } from '../widget/prefs';
 import type { AreaKey, Habit, Org, PrayerKey, Priority, Task } from '../domain/types';

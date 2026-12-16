@@ -1,5 +1,5 @@
 import { CalculationMethod, Coordinates, Madhab, PrayerTimes } from 'adhan';
-import { addDays, minutesOf } from './dates';
+import { addDays, dayKey, minutesOf } from './dates';
 import type { PrayerKey, PrayerStatus } from './types';
 import { PRAYERS } from './types';
 
@@ -39,10 +39,26 @@ export function windowEnd(times: DayTimes, key: PrayerKey, nextDayFajr?: Date): 
 }
 
 /** ok = prayed, now = in its time and not prayed, late = window passed, soon = not started. */
-export function prayerStatus(times: DayTimes, key: PrayerKey, prayed: boolean, now: Date): PrayerStatus {
+export function prayerStatus(times: DayTimes, key: PrayerKey, prayed: boolean, now: Date, nextDayFajr?: Date): PrayerStatus {
   if (prayed) return 'ok';
   if (now < times[key]) return 'soon';
-  return now < windowEnd(times, key) ? 'now' : 'late';
+  return now < windowEnd(times, key, nextDayFajr) ? 'now' : 'late';
+}
+
+/**
+ * The prayer day runs from Fajr to the next Fajr (Isha can be prayed until then).
+ * Before Fajr it is still the previous day. Returns that day's midnight.
+ */
+export function prayerDay(now: Date = new Date(), loc = DAMASCUS): Date {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return now < prayerTimes(now, loc).fajr ? addDays(midnight, -1) : midnight;
+}
+export function prayerDayKey(now: Date = new Date()): string {
+  return dayKey(prayerDay(now));
+}
+/** Minutes since the prayer day's midnight; after midnight it keeps counting past 1440. */
+export function dayMinutes(now: Date, day: Date): number {
+  return (now.getTime() - day.getTime()) / 60000;
 }
 
 export function nextPrayer(now: Date, loc = DAMASCUS): { key: PrayerKey; name: string; at: Date; tomorrow: boolean } {

@@ -110,7 +110,7 @@ export async function reschedule() {
     refreshLive(st); // widget refresh points work even without notification permission
     if (!(await hasPermission())) return;
     await ensureChannels();
-    const days = Array.from({ length: DAYS_AHEAD }, (_, i) => (i === 0 ? st.times : prayerTimes(addDays(now, i))));
+    const days = Array.from({ length: DAYS_AHEAD }, (_, i) => (i === 0 ? st.times : prayerTimes(addDays(st.dayDate, i))));
     const list = buildSchedule({
       now,
       days,
