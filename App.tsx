@@ -19,6 +19,8 @@ import { updateWidgetSoon } from './src/widget/update';
 
 setupNotificationHandler();
 
+const LIVE_SYNC_MS = 5000;
+
 type Tab = 'today' | 'areas' | 'prayers' | 'review';
 const TABS: { key: Tab; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { key: 'today', label: 'Today', icon: 'sunny-outline' },
@@ -107,8 +109,8 @@ export default function App() {
         void syncNow();
       }
     });
-    // Pick up what Claude adds while the app is open.
-    const iv = setInterval(() => AppState.currentState === 'active' && void syncNow(), 3 * 60_000);
+    // Live: while the app is on screen, pick up what Claude changes within a few seconds.
+    const iv = setInterval(() => AppState.currentState === 'active' && void syncNow(4000), LIVE_SYNC_MS);
     return () => {
       off();
       sub.remove();

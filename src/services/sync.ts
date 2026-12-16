@@ -102,8 +102,11 @@ async function once(timeoutMs: number) {
       d.runSync('UPDATE sync_flag SET applying = 0');
     }
   });
-  setSetting('syncRev', res.rev, true);
-  setSetting('syncStatus', { at: new Date().toISOString(), ok: true }, true);
+  if (res.rev !== st.syncRev) setSetting('syncRev', res.rev, true);
+  // polled every few seconds while open, so only note success when something changed or a minute passed
+  const last = st.syncStatus;
+  if (!last || !last.ok || touched || Date.now() - new Date(last.at).getTime() > 60_000)
+    setSetting('syncStatus', { at: new Date().toISOString(), ok: true }, true);
   if (touched) changed();
 }
 
