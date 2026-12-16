@@ -23,11 +23,13 @@ npx expo install --fix      # fix incompatible package versions
 
 Run lint and typecheck before declaring any task done.
 
-## Navigation & Routing
+## Navigation
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+This app uses a simple in-app tab bar in `App.tsx` (Today, Areas, Prayers, Review) and bottom sheets, not Expo Router. The entry is `index.ts`, which also registers the Android widget task handler. Keep pure logic in `src/domain` with tests.
+
+## Building
+
+APKs are built by `.github/workflows/android-apk.yml` (expo prebuild + Gradle) and published as GitHub releases, signed with `signing/discipliner.keystore` so updates install over the old app. No EAS account is used.
 
 ## Building with EAS
 
@@ -39,3 +41,15 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Local native module
+
+`modules/live-status` is a local Expo module (Kotlin, autolinked). It sets exact alarms at each change point (prayer start/end, task start/end, midnight) that redraw the home screen widget and update the sticky "Now and next" notification while the app is closed. JS wrapper: `modules/live-status/index.ts`; the status text comes from `src/domain/liveStatus.ts`.
+
+## Claude connector
+
+`server/` is a Cloudflare Worker (MCP tools + `/sync`) deployed with wrangler from the person's PC (see `server/README.md`). The app syncs through `src/services/sync.ts`; local rows carry `uid`, `updated_at` and `dirty`, kept up to date by SQLite triggers (migration v2 in `src/data/db.ts`). Deletes go through the `tombstones` table. Newest change wins.
+
+## Shipping updates
+
+Self-hosted expo-updates on the connector Worker (`server/src/updates.ts`, KV `UPDATES`). JS changes: `npm run publish-update` on the PC. Native changes: bump `runtimeVersion` + `android.versionCode` together, build, `npm run publish-apk -- <apk>`. The in-app banner is `src/ui/UpdateBanner.tsx`.

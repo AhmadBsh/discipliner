@@ -39,3 +39,10 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# connector
+server/node_modules
+server/.wrangler
+server/.dev.vars
+dist-update/
+server/.publish.json

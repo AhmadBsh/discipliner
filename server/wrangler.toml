@@ -1,0 +1,16 @@
+name = "discipliner-connector"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "discipliner"
+# Created with `wrangler d1 create discipliner`
+database_id = "01a7a8d0-9858-4118-b64a-334c44e0c554"
+
+# The secret path segment is set with: npx wrangler secret put SECRET
+
+[[kv_namespaces]]
+binding = "UPDATES"
+# Created with `wrangler kv namespace create UPDATES`
+id = "57a028f3b4794f63a1b373910cb85465"
