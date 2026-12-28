@@ -2,7 +2,7 @@
   "expo": {
     "name": "Discipliner",
     "slug": "discipliner",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -22,7 +22,7 @@
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
-      "versionCode": 5
+      "versionCode": 6
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -42,7 +42,7 @@
             {
               "name": "Today",
               "label": "Discipliner today",
-              "description": "Next prayer, your tasks and score. Resize it as small or big as you like.",
+              "description": "Now, next, and the time left for the next prayer. Resize it as small or big as you like.",
               "minWidth": "110dp",
               "minHeight": "50dp",
               "targetCellWidth": 4,
@@ -60,7 +60,7 @@
     "platforms": [
       "android"
     ],
-    "runtimeVersion": "5",
+    "runtimeVersion": "6",
     "updates": {
       "url": "https://discipliner-connector.ahmadbsh.workers.dev/updates/manifest",
       "enabled": true,

@@ -44,7 +44,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Local native module
 
-`modules/live-status` is a local Expo module (Kotlin, autolinked). It sets exact alarms at each change point (prayer start/end, task start/end, midnight) that redraw the home screen widget and update the sticky "Now and next" notification while the app is closed. JS wrapper: `modules/live-status/index.ts`; the status text comes from `src/domain/liveStatus.ts`.
+`modules/live-status` is a local Expo module (Kotlin, autolinked). It sets exact alarms at each change point (prayer start/end, task start/end, midnight) that redraw the home screen widget and update the sticky "Now and next" notification while the app is closed. Between change points a once-a-minute, non-waking tick keeps "1:30h left for Dhuhr" right; `takeFullRefresh` lets the widget handler skip sync and rescheduling on those ticks. JS wrapper: `modules/live-status/index.ts`; the status text comes from `src/domain/liveStatus.ts`.
 
 ## Claude connector
 
