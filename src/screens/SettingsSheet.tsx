@@ -47,11 +47,8 @@ export function SettingsSheet({ open, onClose, s }: { open: boolean; onClose: ()
     <Sheet visible={open} onClose={onClose} title="Widget and notifications">
       <Label>Home screen widget</Label>
       <Text style={{ color: c.ink }}>
-        Long-press an empty spot on your home screen, tap Widgets, find Discipliner and drag "Discipliner today" onto the screen. Long-press it to resize: as small as one row (next prayer only) or big enough for the full task list. Tap a task to tick it, or tap the orange bar to mark the current prayer prayed.
+        Long-press an empty spot on your home screen, tap Widgets, find Discipliner and drag "Discipliner today" onto the screen. Long-press it to resize. It shows what to do now, what is next, and how much time is left for the next prayer. On two rows or more, tap Now or Next to tick it.
       </Text>
-      <ToggleRow title="Show prayer times and dots" value={w.prayer} onChange={(v) => setW({ prayer: v })} />
-      <ToggleRow title="Show score" value={w.score} onChange={(v) => setW({ score: v })} />
-      <ToggleRow title="Show tasks" detail="When the widget is tall enough" value={w.tasks} onChange={(v) => setW({ tasks: v })} />
       <Label>Background</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {([['solid', 'Solid'], ['soft', 'Slightly see-through'], ['clear', 'See-through']] as [WidgetPrefs['style'], string][]).map(([k, l]) => (
@@ -96,7 +93,7 @@ export function SettingsSheet({ open, onClose, s }: { open: boolean; onClose: ()
       <Label>Sticky notification</Label>
       <ToggleRow
         title="Show Now and next in the notification bar"
-        detail="A quiet notification that stays at the top with your current task, what's next, the next prayer and your score. It updates on time even when the app is closed."
+        detail="A quiet notification that stays at the top with what to do now, what's next, and how much time is left for the next prayer. It updates on time even when the app is closed."
         value={s.settings.liveStatus}
         onChange={(v) => setSetting('liveStatus', v)}
       />

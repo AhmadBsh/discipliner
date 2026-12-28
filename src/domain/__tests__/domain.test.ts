@@ -6,7 +6,7 @@ import { disciplineScore } from '../score';
 import { buildSchedule, DEFAULT_NOTI } from '../notifyPlan';
 import { quoteFor, QUOTES } from '../quotes';
 import type { Task } from '../types';
-import { changePoints, statusAt } from '../liveStatus';
+import { changePoints, leftText, statusAt, viewAt } from '../liveStatus';
 
 const day = new Date(2026, 11, 15, 12, 0);
 const T = prayerTimes(day);
@@ -122,17 +122,38 @@ describe('live status', () => {
     { task: task(1, 'Fix APIs', 9 * 60, 60), start: 9 * 60, end: 10 * 60 },
     { task: task(2, 'Client call', 11 * 60, 30), start: 11 * 60, end: 11 * 60 + 30 },
   ];
-  it('shows the current and next task, the due prayer and the next prayer', () => {
-    const s = statusAt(new Date(2026, 11, 16, 9, 30), t, slots, {}, 40);
-    expect(s.title).toBe('Now: Fix APIs · till 10:00 AM');
-    expect(s.body).toContain('Next: Client call at 11:00 AM');
-    expect(s.body).toContain('Dhuhr');
-    expect(s.body).toContain('Score 40');
+  it('shows now, next and the next prayer', () => {
+    const s = statusAt(new Date(2026, 11, 16, 9, 30), t, slots, {});
+    expect(s.title).toBe('Now: Fix APIs');
+    expect(s.next).toBe('Next: Client call at 11:00 AM');
+    expect(s.nextShort).toBe('Next: Client call');
+    expect(s.prayer).toBe('Dhuhr');
+    expect(s.prayerAt).toEqual(t.dhuhr);
   });
-  it('asks to pray when a prayer is in its time and not ticked', () => {
-    const s = statusAt(new Date(t.dhuhr.getTime() + 5 * 60e3), t, slots, {}, 40);
-    expect(s.body).toMatch(/^Pray Dhuhr before/);
-    expect(statusAt(new Date(t.dhuhr.getTime() + 5 * 60e3), t, slots, { dhuhr: true }, 40).body).not.toMatch(/^Pray/);
+  it('says to pray when a prayer is due and no task is running, until it is ticked', () => {
+    const at = new Date(t.dhuhr.getTime() + 5 * 60e3);
+    expect(statusAt(at, t, slots, {}).title).toBe('Now: Pray Dhuhr');
+    expect(statusAt(at, t, slots, { dhuhr: true })).toMatchObject({ title: 'Now: Free time', next: 'Next: Nothing planned' });
+  });
+  it('keeps a running task as Now even when a prayer is due', () => {
+    const start = t.dhuhr.getHours() * 60 + t.dhuhr.getMinutes();
+    const v = viewAt(new Date(t.dhuhr.getTime() + 5 * 60e3), t, [{ task: task(3, 'Lunch', start, 30), start, end: start + 30 }], {});
+    expect(v.now.kind).toBe('task');
+  });
+  it('turns to Fajr when the next prayer day begins', () => {
+    const fajr = prayerTimes(new Date(2026, 11, 17)).fajr;
+    expect(statusAt(fajr, t, slots, {})).toMatchObject({ title: 'Now: Pray Fajr', prayer: 'Dhuhr' });
+  });
+  it('counts down to the prayer', () => {
+    const p = { name: 'Dhuhr', at: new Date(2026, 11, 16, 12, 0) };
+    const left = (h: number, m: number, sec = 0) => leftText(new Date(2026, 11, 16, h, m, sec), p);
+    expect(left(10, 30)).toBe('1:30h left for Dhuhr');
+    expect(left(10, 30, 1)).toBe('1:30h left for Dhuhr');
+    expect(left(10, 55)).toBe('1:05h left for Dhuhr');
+    expect(left(11, 0)).toBe('1:00h left for Dhuhr');
+    expect(left(11, 15)).toBe('45 min left for Dhuhr');
+    expect(left(11, 59, 30)).toBe('1 min left for Dhuhr');
+    expect(left(12, 0)).toBe('Time for Dhuhr');
   });
   it('lists future change points in order without duplicates', () => {
     const pts = changePoints(new Date(2026, 11, 16, 9, 30), t, slots).map((d) => d.getTime());

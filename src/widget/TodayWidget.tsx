@@ -1,110 +1,80 @@
 import React from 'react';
-import { FlexWidget, ListWidget, TextWidget } from 'react-native-android-widget';
-import { fmtTime } from '../domain/dates';
+import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import type { TodayState } from '../data/today';
-import { orgName } from '../data/today';
-import { AREAS, PRAYERS } from '../domain/types';
+import { leftText, nextText, nowText, viewAt } from '../domain/liveStatus';
+import { AREAS } from '../domain/types';
+import { ALPHA, DEFAULT_WIDGET, type WidgetPrefs } from './prefs';
 
 type Hex = `#${string}`;
 const C = {
-  light: { bg: '#f7f4ef', card: '#ffffff', ink: '#14201f', mute: '#5d6967' },
-  dark: { bg: '#121a19', card: '#1b2524', ink: '#eef2f0', mute: '#9aa8a5' },
+  light: { bg: '#f7f4ef', ink: '#14201f', mute: '#5d6967', accent: '#0f4c4a' },
+  dark: { bg: '#121a19', ink: '#eef2f0', mute: '#9aa8a5', accent: '#7fd1c7' },
 };
-const STATUS: Record<string, Hex> = { ok: '#22a55a', now: '#f59e0b', late: '#e5484d', soon: '#00000000' };
-import { ALPHA, DEFAULT_WIDGET, type WidgetPrefs } from './prefs';
+const PRAY: Hex = '#f59e0b';
 
 interface Size {
   width: number;
   height: number;
 }
 
+type Action = { clickAction: string; clickActionData?: Record<string, unknown> };
+
+/** Three lines: Now, Next, and the time left for the next prayer. */
 function Body({ s, mode, size }: { s: TodayState; mode: 'light' | 'dark'; size: Size }) {
   const p: WidgetPrefs = { ...DEFAULT_WIDGET, ...s.settings.widget };
   const c = C[mode];
   const bg = (c.bg + ALPHA[p.style]) as Hex;
-  const card = (c.card + (p.style === 'clear' ? '99' : 'ff')) as Hex;
   const ink = c.ink as Hex;
   const mute = c.mute as Hex;
-  const narrow = size.width < 200;
-  const tiny = size.height < 100; // one row only
-  const short = size.height < 190; // no list, just the next task
-  const np = s.nextPrayer;
-  const open = s.slots.filter((x) => !x.task.doneAt);
-  const due = PRAYERS.find((k) => s.status[k.key] === 'now');
-  const showTasks = p.tasks && !tiny;
+  const accent = c.accent as Hex;
+  const v = viewAt(s.now, s.times, s.slots, s.prayed);
+  const left = leftText(s.now, v.prayer);
 
-  const header = (
-    <FlexWidget clickAction="OPEN_APP" style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      {p.prayer ? (
-        <FlexWidget style={{ flexDirection: 'column' }}>
-          <TextWidget text={`${np.name} ${fmtTime(np.at)}`} style={{ fontSize: narrow ? 13 : 15, fontWeight: '700', color: ink }} />
-          <TextWidget text={np.tomorrow ? 'tomorrow' : due ? `Pray ${due.name} first` : 'next prayer'} style={{ fontSize: 12, color: mute }} />
-        </FlexWidget>
-      ) : (
-        <TextWidget text="Today" style={{ fontSize: 15, fontWeight: '700', color: ink }} />
-      )}
-      <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
-        {p.prayer && !(narrow && p.score)
-          ? PRAYERS.map((k) => (
-              <FlexWidget
-                key={k.key}
-                style={{ width: 10, height: 10, borderRadius: 5, marginLeft: 4, backgroundColor: STATUS[s.status[k.key]], borderWidth: 1, borderColor: s.status[k.key] === 'soon' ? mute : STATUS[s.status[k.key]] }}
-              />
-            ))
-          : null}
-        {p.score ? (
-          <FlexWidget style={{ marginLeft: 8, width: 36, height: 36, borderRadius: 18, backgroundColor: '#e4572e', alignItems: 'center', justifyContent: 'center' }}>
-            <TextWidget text={String(s.score)} style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }} />
-          </FlexWidget>
-        ) : null}
+  // one row only: plain lines, too small to tick safely, so a tap opens the app
+  if (size.height < 100) {
+    return (
+      <FlexWidget clickAction="OPEN_APP" style={{ height: 'match_parent', width: 'match_parent', backgroundColor: bg, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 4, flexDirection: 'column', justifyContent: 'center' }}>
+        <TextWidget text={`Now: ${nowText(v)}`} maxLines={1} truncate="END" style={{ fontSize: 13, fontWeight: '700', color: ink }} />
+        <TextWidget text={`Next: ${nextText(v)}`} maxLines={1} truncate="END" style={{ fontSize: 11, color: mute }} />
+        <TextWidget text={left} maxLines={1} truncate="END" style={{ fontSize: 11, fontWeight: '700', color: accent }} />
+      </FlexWidget>
+    );
+  }
+
+  const big = size.height >= 190;
+  const tick = (id: number): Action => ({ clickAction: 'TOGGLE_TASK', clickActionData: { id } });
+  const line = (label: string, text: string, main: boolean, ring: Hex | null, action: Action) => (
+    <FlexWidget {...action} style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', paddingVertical: big ? 6 : 2 }}>
+      {ring ? <FlexWidget style={{ width: big ? 22 : 16, height: big ? 22 : 16, borderRadius: big ? 11 : 8, borderWidth: 2, borderColor: ring, marginRight: 8 }} /> : null}
+      <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
+        {big ? <TextWidget text={label} style={{ fontSize: 12, color: mute }} /> : null}
+        <TextWidget
+          text={big ? text : `${label}: ${text}`}
+          maxLines={1}
+          truncate="END"
+          style={{ fontSize: main ? (big ? 20 : 16) : big ? 16 : 13, fontWeight: main ? '700' : '500', color: main || big ? ink : mute }}
+        />
       </FlexWidget>
     </FlexWidget>
   );
 
-  const dueBar =
-    p.prayer && due && !tiny ? (
-      <FlexWidget clickAction="TOGGLE_PRAYER" clickActionData={{ prayer: due.key }} style={{ width: 'match_parent', marginTop: 6, backgroundColor: '#f59e0b', borderRadius: 12, padding: 6, alignItems: 'center' }}>
-        <TextWidget text={narrow ? `Prayed ${due.name}` : `Tap when you've prayed ${due.name}`} style={{ fontSize: 13, fontWeight: '700', color: '#3a2300' }} />
-      </FlexWidget>
-    ) : null;
-
-  const row = (x: (typeof open)[number]) => {
-    const org = orgName(s.orgs, x.task.orgId);
-    const isNow = s.current?.task.id === x.task.id;
-    return (
-      <FlexWidget
-        key={x.task.id}
-        clickAction="TOGGLE_TASK"
-        clickActionData={{ id: x.task.id }}
-        style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center', backgroundColor: card, borderRadius: 12, padding: 7, marginBottom: 5, borderWidth: isNow ? 2 : 0, borderColor: '#e4572e' }}
-      >
-        <FlexWidget style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: AREAS[x.task.area].color as Hex, marginRight: 8 }} />
-        <FlexWidget style={{ flexDirection: 'column', flex: 1 }}>
-          <TextWidget text={x.task.title} maxLines={1} truncate="END" style={{ fontSize: 14, fontWeight: '600', color: ink }} />
-          <TextWidget text={`${isNow ? 'Now · ' : ''}${fmtTime(x.start)}${narrow ? '' : ` · ${AREAS[x.task.area].name}${org ? ' · ' + org : ''}`}`} maxLines={1} truncate="END" style={{ fontSize: 11, color: mute }} />
-        </FlexWidget>
-      </FlexWidget>
-    );
-  };
+  const open: Action = { clickAction: 'OPEN_APP' };
+  const n = v.now;
+  const nowLine =
+    n.kind === 'task'
+      ? line('Now', nowText(v), true, AREAS[n.slot.task.area].color as Hex, tick(n.slot.task.id))
+      : n.kind === 'prayer'
+        ? line('Now', nowText(v), true, PRAY, { clickAction: 'TOGGLE_PRAYER', clickActionData: { prayer: n.key } })
+        : line('Now', nowText(v), true, null, open);
+  const nextLine = v.next ? line('Next', nextText(v), false, AREAS[v.next.task.area].color as Hex, tick(v.next.task.id)) : line('Next', nextText(v), false, null, open);
 
   return (
-    <FlexWidget style={{ height: 'match_parent', width: 'match_parent', backgroundColor: bg, borderRadius: 22, padding: tiny ? 8 : 12, flexDirection: 'column', justifyContent: tiny ? 'center' : 'flex-start' }}>
-      {p.prayer || p.score || !showTasks ? header : null}
-      {dueBar}
-      {showTasks ? (
-        short ? (
-          open[0] ? (
-            <FlexWidget style={{ width: 'match_parent', marginTop: 6 }}>{row(open[0])}</FlexWidget>
-          ) : (
-            <TextWidget text="All done for today" style={{ fontSize: 12, color: mute, marginTop: 6 }} />
-          )
-        ) : (
-          <>
-            <TextWidget text={open.length ? `Today · ${s.slots.length - open.length} of ${s.slots.length} done` : s.slots.length ? 'All tasks done today' : 'Nothing planned yet'} style={{ fontSize: 12, color: mute, marginTop: 8, marginBottom: 4 }} />
-            <ListWidget style={{ height: 'match_parent', width: 'match_parent' }}>{open.slice(0, 12).map(row)}</ListWidget>
-          </>
-        )
-      ) : null}
+    <FlexWidget style={{ height: 'match_parent', width: 'match_parent', backgroundColor: bg, borderRadius: 22, paddingHorizontal: 14, paddingVertical: big ? 14 : 8, flexDirection: 'column', justifyContent: 'center' }}>
+      {nowLine}
+      {nextLine}
+      <FlexWidget clickAction="OPEN_APP" style={{ width: 'match_parent', paddingVertical: big ? 8 : 2 }}>
+        <TextWidget text={left} maxLines={1} truncate="END" style={{ fontSize: big ? 18 : 14, fontWeight: '700', color: accent }} />
+      </FlexWidget>
     </FlexWidget>
   );
 }

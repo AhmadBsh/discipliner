@@ -1,6 +1,7 @@
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { togglePrayer, toggleTask } from '../data/db';
 import { readToday } from '../data/today';
+import { LiveStatus } from '../../modules/live-status';
 import type { PrayerKey } from '../domain/types';
 import { reschedule } from '../services/notifications';
 import { syncNow } from '../services/sync';
@@ -15,8 +16,8 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
     case 'WIDGET_UPDATE':
     case 'WIDGET_RESIZED':
       props.renderWidget(renderToday(readToday(), props.widgetInfo));
-      if (props.widgetAction === 'WIDGET_UPDATE') {
-        // Runs at every prayer/task change point and about every 30 min: pull what Claude added, keep alerts fresh.
+      if (props.widgetAction === 'WIDGET_UPDATE' && LiveStatus.takeFullRefresh()) {
+        // At every prayer/task change point and about every 30 min, not on the minute countdown: pull what Claude added, keep alerts fresh.
         await syncNow(10000);
         props.renderWidget(renderToday(readToday(), props.widgetInfo));
         await reschedule();

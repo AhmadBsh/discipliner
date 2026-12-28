@@ -11,17 +11,19 @@ class LiveStatusModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("LiveStatus")
 
-    /** times: epoch ms; titles/bodies: same length, empty title = widget refresh only. */
-    Function("schedule") { times: List<Double>, titles: List<String>, bodies: List<String> ->
+    /** times and prayerTimes: epoch ms. All lists have the same length; an empty title means widget refresh only. */
+    Function("schedule") { times: List<Double>, titles: List<String>, nexts: List<String>, shorts: List<String>, prayers: List<String>, prayerTimes: List<Double> ->
       val items = times.indices.map { i ->
-        val t = titles.getOrNull(i)?.takeIf { it.isNotEmpty() }
-        Triple(times[i].toLong(), t, bodies.getOrNull(i))
+        val status = if (titles[i].isEmpty()) null else Status(titles[i], nexts[i], shorts[i], prayers[i], prayerTimes[i].toLong())
+        times[i].toLong() to status
       }
       LiveStatus.schedule(ctx, items)
+      LiveStatus.scheduleMinute(ctx)
     }
 
-    Function("show") { title: String, body: String ->
-      LiveStatus.show(ctx, title, body)
+    Function("show") { title: String, next: String, nextShort: String, prayer: String, prayerAt: Double ->
+      LiveStatus.show(ctx, Status(title, next, nextShort, prayer, prayerAt.toLong()))
+      LiveStatus.scheduleMinute(ctx)
     }
 
     Function("clear") {
@@ -30,6 +32,10 @@ class LiveStatusModule : Module() {
 
     Function("refreshWidgets") {
       LiveStatus.refreshWidgets(ctx)
+    }
+
+    Function("takeFullRefresh") {
+      LiveStatus.takeFullRefresh(ctx)
     }
   }
 }

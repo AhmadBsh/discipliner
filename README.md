@@ -9,7 +9,7 @@ A personal Android app that plans each day around the five daily prayers and kee
 - **Tasks** with area, company or client, start time or automatic placement, length, priority, due date and a reminder bell. Tap a task to edit or delete it.
 - **Suggest my plan** fills today with open tasks: most urgent first, each area in the part of the day that suits it, leaving slack in every block.
 - **Notifications:** before each prayer, at the adhan, before a prayer turns red, morning plan, task starts, habit nudges, a check-in with 2ta 🧸🧡 and an evening review. Each kind can be switched off.
-- **Home screen widget:** next prayer, status dots, score and today's tasks. Tap a task to tick it, or the orange bar to mark the current prayer prayed.
+- **Home screen widget:** what to do now, what is next, and how much time is left for the next prayer. Tap Now or Next to tick it.
 - **Review:** score by day, all-five-prayers streak and focus time by area.
 
 Everything is stored on the phone in SQLite.
